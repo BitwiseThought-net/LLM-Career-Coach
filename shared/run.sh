@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Shared runner for every action in this repository. Configured only through
+# environment variables set by the calling action.yml (never by pasting inputs
+# into shell code).
+set -euo pipefail
+
+ACTION_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+: "${CC_TARGET:?CC_TARGET must be set by the action}"
+
+# An input left blank must fall back to generator.py's default, not become "".
+for name in LITELLM_MODEL LITELLM_MAX_TOKENS OLLAMA_NUM_CTX LITELLM_TIMEOUT \
+            LITELLM_KEEP_ALIVE VARIANTS OUTPUT_FOLDER KNOWLEDGE_BASE \
+            KNOWLEDGE_BASE_URL_TOKEN README_OUTPUT EMAIL_TAG_ADDRESS \
+            RESUME_NAMING_TEMPLATE COVERLETTER_NAMING_TEMPLATE; do
+  [ -n "${!name:-}" ] || unset "$name"
+done
+# Committing is the calling workflow's job, so never push from inside an action.
+unset OUTPUT_REPO
+
+if [ -z "${LITELLM_BASE_URL:-}" ] || [ -z "${LITELLM_API_KEY:-}" ]; then
+  echo "::error::litellm-base-url and litellm-api-key are required (are the secrets set in THIS repository?)."
+  exit 1
+fi
+# Keep the bare hostname out of public logs too (GitHub only masks the full secret).
+host="${LITELLM_BASE_URL#*://}"; host="${host%%/*}"; host="${host%%:*}"
+if [ -n "$host" ] && [ "$host" != "localhost" ]; then echo "::add-mask::$host"; fi
+
+# Template lookup: an explicit path must exist; otherwise prefer the calling
+# repository's copy and fall back to the one bundled here.
+resolve_template() { # <env var for generator.py> <file name> <explicit path>
+  local var="$1" name="$2" explicit="$3"
+  if [ -n "$explicit" ]; then
+    if [ ! -f "$explicit" ]; then
+      echo "::error::Template '$explicit' does not exist in $(pwd). Did you check out the repository?"
+      exit 1
+    fi
+    export "$var=$explicit"
+  elif [ -f "$name" ]; then
+    export "$var=$name"
+  else
+    echo "::notice::No $name in this repository; using the default bundled with LLM-Career-Coach."
+    export "$var=$ACTION_ROOT/templates/$name"
+  fi
+}
+
+case "$CC_TARGET" in
+  resume)  resolve_template RESUME_TEMPLATE RESUME.template.md "${CC_TEMPLATE:-}" ;;
+  readme)  resolve_template README_TEMPLATE README.template.md "${CC_TEMPLATE:-}" ;;
+  analyze) resolve_template ANALYSIS_PROMPT_TEMPLATE ANALYSIS_PROMPT.template.txt "${CC_TEMPLATE:-}" ;;
+esac
+
+# Private virtualenv, shared by the actions in one job, so nothing is installed
+# into the calling repository's Python.
+key="$(sha256sum "$ACTION_ROOT/requirements.txt" | cut -c1-12)"
+venv="${RUNNER_TEMP:-/tmp}/llm-career-coach-$key"
+if [ ! -f "$venv/.ready" ]; then
+  "${CC_PYTHON:-python3}" -m venv "$venv"
+  "$venv/bin/pip" install --quiet --disable-pip-version-check -r "$ACTION_ROOT/requirements.txt"
+  touch "$venv/.ready"
+fi
+
+# Fail fast, with the real cause, if the LLM proxy cannot be used.
+if [ "${CC_PREFLIGHT:-true}" != "false" ]; then
+  rc=0
+  status=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' \
+    -H "Authorization: Bearer ${LITELLM_API_KEY}" \
+    "${LITELLM_BASE_URL%/}/v1/models" 2>/dev/null) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "::error::Cannot reach LiteLLM (curl exit code $rc). 6=DNS, 7=refused, 28=timeout, 35/60=TLS."
+    exit 1
+  fi
+  case "$status" in
+    2??) echo "LiteLLM is reachable (HTTP $status)." ;;
+    401|403) echo "::error::LiteLLM rejected the API key (HTTP $status)."; exit 1 ;;
+    *) echo "::error::LiteLLM answered /v1/models with HTTP $status."; exit 1 ;;
+  esac
+fi
+
+run() { "$venv/bin/python" "$ACTION_ROOT/generator.py" "$@"; }
+
+case "$CC_TARGET" in
+  resume)       run --generate resume ;;
+  cover_letter) run --generate cover_letter ;;
+  readme)       run --generate readme ;;
+  profile)      run --generate profile ;;
+  analyze)
+    if [ -z "${CC_JOB_DESCRIPTION:-}" ]; then
+      echo "::error::job-description is empty."
+      exit 1
+    fi
+    report="${RUNNER_TEMP:-/tmp}/job-fit-analysis.md"
+    run --analyze="$CC_JOB_DESCRIPTION" | tee "$report"
+    cat "$report" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    echo "report=$report" >> "${GITHUB_OUTPUT:-/dev/null}"
+    ;;
+  *) echo "::error::Unknown target '$CC_TARGET'"; exit 1 ;;
+esac

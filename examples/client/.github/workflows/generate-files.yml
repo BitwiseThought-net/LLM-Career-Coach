@@ -1,0 +1,70 @@
+name: Generate files
+
+on:
+  push:
+    branches: [main]
+    # Only regenerate when an input changes, so merging the generated PR
+    # does not start another run.
+    paths:
+      - profile.json
+      - README.template.md
+      - RESUME.template.md
+      - .github/workflows/generate-files.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: generate-files
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    # A local model needs far more than 10 minutes for 7 completions.
+    timeout-minutes: 120
+    runs-on: ${{ vars.CAREER_COACH_RUNNER || 'ubuntu-latest' }}
+    env:
+      VARIANTS: '["GENERIC", "SDE", "SDET"]'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Generate resume
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-resume@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          variants: ${{ env.VARIANTS }}
+
+      - name: Generate coverletter
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-coverletter@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          variants: ${{ env.VARIANTS }}
+
+      - name: Generate profile README
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-readme@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          email-tag: githubcom-djdole
+
+      - name: Open a pull request with the generated files
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          branch: auto/generate-files
+          delete-branch: true
+          add-paths: |
+            generated
+            README.md
+          commit-message: Regenerate resumes, cover letters and README
+          title: "Auto: regenerate files from profile.json"
+          body: LLM output. Read the diff before merging.

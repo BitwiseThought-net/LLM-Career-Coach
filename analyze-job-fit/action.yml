@@ -1,0 +1,94 @@
+name: "Career Coach: analyze job fit"
+description: "Score profile.json against a job description; report goes to the run summary."
+author: BitwiseThought-net
+
+inputs:
+  litellm-base-url:
+    description: "LiteLLM proxy base URL (pass a secret)."
+    required: true
+  litellm-api-key:
+    description: "LiteLLM API key (pass a secret)."
+    required: true
+  litellm-model:
+    description: "Model name LiteLLM routes to."
+    required: false
+    default: "qwen3.6:latest"
+  litellm-max-tokens:
+    description: "Maximum output tokens per call."
+    required: false
+    default: "10000"
+  ollama-num-ctx:
+    description: "Ollama context window."
+    required: false
+    default: "16384"
+  litellm-timeout:
+    description: "Seconds to wait for one completion."
+    required: false
+    default: "550"
+  litellm-keep-alive:
+    description: "How long Ollama keeps the model loaded."
+    required: false
+    default: "30m"
+  knowledge-base:
+    description: "Path or http(s) URL of profile.json."
+    required: false
+    default: "profile.json"
+  knowledge-base-token:
+    description: "Token for a private knowledge-base URL."
+    required: false
+    default: ""
+  preflight:
+    description: "Check LiteLLM is reachable first ('false' to skip)."
+    required: false
+    default: "true"
+  job-description:
+    description: "Job posting URL, file path, or text."
+    required: true
+  template:
+    description: "Template path. Blank: ANALYSIS_PROMPT.template.txt in your repo, else the bundled default. A path given here must exist."
+    required: false
+    default: ""
+  working-directory:
+    description: "Directory holding your files."
+    required: false
+    default: "."
+  python-version:
+    description: "Python used to run the generator."
+    required: false
+    default: "3.12"
+
+outputs:
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.run.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
+    - name: "Career Coach: analyze job fit"
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CC_TARGET: analyze
+        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+        LITELLM_BASE_URL: ${{ inputs.litellm-base-url }}
+        LITELLM_API_KEY: ${{ inputs.litellm-api-key }}
+        LITELLM_MODEL: ${{ inputs.litellm-model }}
+        LITELLM_MAX_TOKENS: ${{ inputs.litellm-max-tokens }}
+        OLLAMA_NUM_CTX: ${{ inputs.ollama-num-ctx }}
+        LITELLM_TIMEOUT: ${{ inputs.litellm-timeout }}
+        LITELLM_KEEP_ALIVE: ${{ inputs.litellm-keep-alive }}
+        KNOWLEDGE_BASE: ${{ inputs.knowledge-base }}
+        KNOWLEDGE_BASE_URL_TOKEN: ${{ inputs.knowledge-base-token }}
+        CC_PREFLIGHT: ${{ inputs.preflight }}
+        CC_JOB_DESCRIPTION: ${{ inputs.job-description }}
+        CC_TEMPLATE: ${{ inputs.template }}
+      run: bash "$GITHUB_ACTION_PATH/../shared/run.sh"
