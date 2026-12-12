@@ -14,17 +14,55 @@ GitHub Actions that generate resumes, cover letters and a profile README from a
 The actions only write files into the workspace. Your workflow decides whether to commit them,
 open a pull request, or upload them.
 
-## Set up a client repository
+## Set up your profile repository
 
-1. Add `profile.json` at the repository root.
-2. Copy [`examples/client/`](examples/client) into it: the workflow and, optionally, the two templates.
-3. Add your values as described in [Setting your values securely](#setting-your-values-securely).
-4. Under Settings > Actions > General, enable "Allow GitHub Actions to create and approve pull requests".
-5. Run **Generate files** from the Actions tab.
+Your profile repository is the one named after you: `CLIENT_USERNAME/CLIENT_USERNAME`. GitHub
+shows its `README.md` on your profile page if the repository is public.
+Replace `CLIENT_USERNAME` below with your GitHub username.
 
-GitHub-hosted runners must be able to reach your LiteLLM URL. If it is only on your LAN, set
-`CAREER_COACH_RUNNER=self-hosted`. Do not attach a self-hosted runner to a public repository
-without restricting which workflows and contributors can use it.
+The files to copy are in [`examples/client/`](examples/client):
+
+| Example file | Put it in your repository at | Needed |
+|---|---|---|
+| [`.github/workflows/generate-files.yml`](examples/client/.github/workflows/generate-files.yml) | `.github/workflows/generate-files.yml` | Yes |
+| [`README.template.md`](examples/client/README.template.md) | `README.template.md` | No, only to change the layout |
+| [`RESUME.template.md`](examples/client/RESUME.template.md) | `RESUME.template.md` | No, only to change the layout |
+
+1. **Create the profile repository**, if you do not have one, with the same name as your username.
+2. **Add `profile.json`** at its root. Everything is generated from this file.
+3. **Copy the example files.** This clones both repositories side by side and copies all three,
+   replacing any files of the same name:
+
+       git clone https://github.com/BitwiseThought-net/LLM-Career-Coach.git
+       git clone https://github.com/CLIENT_USERNAME/CLIENT_USERNAME.git
+       cp -r LLM-Career-Coach/examples/client/. CLIENT_USERNAME/
+
+4. **Edit two lines** in your copy of `generate-files.yml`:
+   - `VARIANTS`: the resume variants to generate. The example has
+     `'["GENERIC", "SDE", "SDET"]'`. Use names that match your `profile.json`.
+   - `email-tag`: the example has `githubcom-djdole`. Change it to your own tag, or delete the
+     line to use your email address unchanged.
+5. **Commit and push** to `main`:
+
+       cd CLIENT_USERNAME
+       git add .github README.template.md RESUME.template.md profile.json
+       git commit -m "Add Career Coach workflow"
+       git push
+
+6. **Add your secrets**, `LITELLM_BASE_URL` and `LITELLM_API_KEY`, as described in
+   [Setting your values securely](#setting-your-values-securely).
+7. **Allow pull requests:** under **Settings > Actions > General**, enable
+   "Allow GitHub Actions to create and approve pull requests".
+8. **Run it:** open the **Actions** tab, choose **Generate files**, then **Run workflow**.
+   The run started by your first push may have failed if the secrets were not set yet.
+9. **Review and merge** the pull request. It contains `generated/` (resumes and cover letters)
+   and `README.md`. Your profile page does not change until you merge.
+
+The merged `README.md` **replaces your existing one**, so keep a copy of anything you wrote by hand.
+
+GitHub-hosted runners must be able to reach your LiteLLM URL. If it is only on your LAN, set the
+`CAREER_COACH_RUNNER` variable to `self-hosted`. Do not attach a self-hosted runner to a public
+repository without restricting which workflows and contributors can use it.
 
 ## Setting your values securely
 
