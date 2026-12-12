@@ -58,6 +58,10 @@ jobs:
           litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
           email-tag: BitwiseThought-net-LLM-Career-Coach
 
+      - name: Record the time
+        id: time
+        run: echo "now=$(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_OUTPUT"
+
       - name: Open a pull request with the generated files
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
@@ -66,6 +70,6 @@ jobs:
           add-paths: |
             generated
             README.md
-          commit-message: Regenerate resumes, cover letters and README
+          commit-message: Regenerate resumes, cover letters and README (${{ steps.time.outputs.now }})
           title: "Auto: regenerate files from profile.json"
           body: LLM output. Read the diff before merging.
