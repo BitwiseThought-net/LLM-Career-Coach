@@ -99,7 +99,7 @@ secrets here.
 
 | Variable name | Used for | Default |
 |---|---|---|
-| `LITELLM_MODEL` | `litellm-model` | `qwen3.6:latest` |
+| `LITELLM_MODEL` | `litellm-model` | `qwen3.8:latest` |
 | `CAREER_COACH_RUNNER` | The job's `runs-on` | `ubuntu-latest` |
 
 ### Passing values to the actions

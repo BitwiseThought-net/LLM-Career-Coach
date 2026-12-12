@@ -221,13 +221,13 @@ def parse_generate_targets(raw_values: list) -> set:
 #              LITELLM_API_KEY    same value as LITELLM_MASTER_KEY in that
 #                                 stack's .env
 #   Variables: LITELLM_MODEL      the model string LiteLLM proxies to, e.g.
-#                                 "qwen3.6:latest" - NOT sensitive,
+#                                 "qwen3.8:latest" - NOT sensitive,
 #                                 so it's a repo Variable rather than a
 #                                 Secret.
 #   Optional:  OLLAMA_NUM_CTX     context window size override (default
 #                                 16384) - lower if your GPU can't hold
 #                                 that much context for the model in use.
-MODEL = os.environ.get("LITELLM_MODEL", "qwen3.6:latest")
+MODEL = os.environ.get("LITELLM_MODEL", "qwen3.8:latest")
 
 # How long we wait for a *single* chat completion response before giving up
 # on that attempt. There's no one correct default - it depends on your

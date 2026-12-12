@@ -12,7 +12,7 @@ inputs:
   litellm-model:
     description: "Model name LiteLLM routes to."
     required: false
-    default: "qwen3.6:latest"
+    default: "qwen3.8:latest"
   litellm-max-tokens:
     description: "Maximum output tokens per call."
     required: false
