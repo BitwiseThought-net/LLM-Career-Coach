@@ -40,7 +40,7 @@ The files to copy are in [`examples/client/`](examples/client):
 4. **Edit two lines** in your copy of `generate-files.yml`:
    - `VARIANTS`: the resume variants to generate. The example has
      `'["GENERIC", "SDE", "SDET"]'`. Use names that match your `profile.json`.
-   - `email-tag`: the example has `githubcom-djdole`. Change it to your own tag, or delete the
+   - `email-tag`: the example has `BitwiseThought-net-LLM-Career-Coach`. Change it to your own tag, or delete the
      line to use your email address unchanged.
 5. **Commit and push** to `main`:
 

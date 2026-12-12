@@ -55,7 +55,7 @@ jobs:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL }}
-          email-tag: githubcom-djdole
+          email-tag: BitwiseThought-net-LLM-Career-Coach
 
       - name: Open a pull request with the generated files
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
