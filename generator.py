@@ -93,6 +93,7 @@ import re
 import shutil
 import string
 import subprocess
+import socket
 import sys
 import tempfile
 import types
@@ -281,7 +282,33 @@ def build_llm_client() -> openai.OpenAI:
     if not base_url or not api_key:
         print("LITELLM_BASE_URL and/or LITELLM_API_KEY are not set.", file=sys.stderr)
         sys.exit(1)
-    return openai.OpenAI(base_url=base_url.rstrip("/") + "/v1", api_key=api_key)
+    # openai is built on httpx or httpx2 depending on its version; the transport
+    # must come from the same library as openai's client class.
+    http_lib = next(
+        sys.modules[c.__module__.split(".")[0]]
+        for c in openai.DefaultHttpxClient.__mro__
+        if c.__module__.split(".")[0] in ("httpx", "httpx2")
+    )
+    return openai.OpenAI(
+        base_url=base_url.rstrip("/") + "/v1",
+        api_key=api_key,
+        http_client=openai.DefaultHttpxClient(
+            transport=http_lib.HTTPTransport(socket_options=_keepalive_socket_options())
+        ),
+    )
+
+
+def _keepalive_socket_options() -> list:
+    """
+    A non-streaming completion sends nothing until the model has finished.
+    GitHub-hosted runners (Azure) drop outbound TCP connections idle for about
+    4 minutes, so send keepalive probes every 60 seconds while waiting.
+    """
+    options = [(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)]
+    for name, value in (("TCP_KEEPIDLE", 60), ("TCP_KEEPINTVL", 60), ("TCP_KEEPCNT", 5)):
+        if hasattr(socket, name):  # not all of these exist on every OS
+            options.append((socket.IPPROTO_TCP, getattr(socket, name), value))
+    return options
 
 # Maps the knowledge base's snake_case skill category keys to display
 # labels matching the existing hand-written resumes' style, fed to the
