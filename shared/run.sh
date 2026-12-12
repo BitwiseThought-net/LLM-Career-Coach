@@ -72,7 +72,19 @@ if [ "${CC_PREFLIGHT:-true}" != "false" ]; then
     exit 1
   fi
   case "$status" in
-    2??) echo "LiteLLM is reachable (HTTP $status)." ;;
+    2??)
+      echo "LiteLLM is reachable (HTTP $status)."
+      # A warning, not an error: a proxy with wildcard routes accepts unlisted names.
+      model="${LITELLM_MODEL:-qwen3.8:latest}"
+      echo "Model: $model"
+      listed=$(curl -sS -m 15 -H "Authorization: Bearer ${LITELLM_API_KEY}" \
+        "${LITELLM_BASE_URL%/}/v1/models" 2>/dev/null) || listed=""
+      if [ -n "$listed" ] && ! printf '%s' "$listed" | "$venv/bin/python" -c \
+          'import json,sys; sys.exit(sys.argv[1] not in [m["id"] for m in json.load(sys.stdin)["data"]])' \
+          "$model" 2>/dev/null; then
+        echo "::warning::Model '$model' is not in your proxy's model list. Set the LITELLM_MODEL variable (or the litellm-model input)."
+      fi
+      ;;
     401|403) echo "::error::LiteLLM rejected the API key (HTTP $status)."; exit 1 ;;
     *) echo "::error::LiteLLM answered /v1/models with HTTP $status."; exit 1 ;;
   esac

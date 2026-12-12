@@ -37,7 +37,7 @@ jobs:
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
           variants: ${{ env.VARIANTS }}
 
       - name: Generate coverletter(s)
@@ -46,7 +46,7 @@ jobs:
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
           variants: ${{ env.VARIANTS }}
 
       - name: Generate profile README
@@ -55,7 +55,7 @@ jobs:
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
           email-tag: BitwiseThought-net-LLM-Career-Coach
 
       - name: Open a pull request with the generated files

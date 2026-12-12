@@ -102,6 +102,19 @@ secrets here.
 | `LITELLM_MODEL` | `litellm-model` | `qwen3.8:latest` |
 | `CAREER_COACH_RUNNER` | The job's `runs-on` | `ubuntu-latest` |
 
+### Choosing a model
+
+Set `LITELLM_MODEL` to a model your proxy serves, such as `llama3.3`. A repository **variable** is
+the right place, because a model name is not sensitive. The example workflow also reads a secret
+of that name if no variable is set. Left unset, the actions use `qwen3.8:latest`.
+
+To list the models your key can use, from a clone of this repository:
+
+    cp tools/.env.template tools/.env    # then fill in your URL and key
+    ./tools/getModels.sh
+
+`tools/.env` is ignored by git. Do not commit it.
+
 ### Passing values to the actions
 
 Saving a secret or variable does nothing until the workflow passes it to a step. The
