@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Generate resume
+      - name: Generate resume(s)
         uses: BitwiseThought-net/LLM-Career-Coach/generate-resume@v1
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
@@ -41,7 +41,7 @@ jobs:
           litellm-model: ${{ vars.LITELLM_MODEL }}
           variants: ${{ env.VARIANTS }}
 
-      - name: Generate coverletter
+      - name: Generate coverletter(s)
         uses: BitwiseThought-net/LLM-Career-Coach/generate-coverletter@v1
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
