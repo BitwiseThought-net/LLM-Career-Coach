@@ -14,6 +14,8 @@ for name in LITELLM_MODEL LITELLM_MAX_TOKENS OLLAMA_NUM_CTX LITELLM_TIMEOUT \
             RESUME_NAMING_TEMPLATE COVERLETTER_NAMING_TEMPLATE; do
   [ -n "${!name:-}" ] || unset "$name"
 done
+# generator.py defaults to data/profile.json; the actions document profile.json.
+export KNOWLEDGE_BASE="${KNOWLEDGE_BASE:-profile.json}"
 # Committing is the calling workflow's job, so never push from inside an action.
 unset OUTPUT_REPO
 
