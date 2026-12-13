@@ -234,3 +234,13 @@ Client workflows use `@v1`. This repository must be public for another account t
 
     pip install -r requirements-test.txt
     pytest --testmon-noselect
+
+### Dependencies
+
+The actions install the exact versions in `requirements.lock` and check their hashes. After
+changing `requirements.txt`, or to take updates, regenerate it with
+[uv](https://docs.astral.sh/uv/). Set the date about two weeks back, so that very new releases
+are left out:
+
+    uv pip compile requirements.txt --universal --python-version 3.10 \
+      --generate-hashes --exclude-newer YYYY-MM-DD --upgrade -o requirements.lock

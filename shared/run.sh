@@ -51,15 +51,7 @@ case "$CC_TARGET" in
   analyze) resolve_template ANALYSIS_PROMPT_TEMPLATE ANALYSIS_PROMPT.template.txt "${CC_TEMPLATE:-}" ;;
 esac
 
-# Private virtualenv, shared by the actions in one job, so nothing is installed
-# into the calling repository's Python.
-key="$(sha256sum "$ACTION_ROOT/requirements.txt" | cut -c1-12)"
-venv="${RUNNER_TEMP:-/tmp}/llm-career-coach-$key"
-if [ ! -f "$venv/.ready" ]; then
-  "${CC_PYTHON:-python3}" -m venv "$venv"
-  "$venv/bin/pip" install --quiet --disable-pip-version-check -r "$ACTION_ROOT/requirements.txt"
-  touch "$venv/.ready"
-fi
+venv="${CC_VENV:?CC_VENV must be set by the action (see shared/install.sh)}"
 
 # Fail fast, with the real cause, if the LLM proxy cannot be used.
 if [ "${CC_PREFLIGHT:-true}" != "false" ]; then

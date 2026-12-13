@@ -72,13 +72,20 @@ runs:
         python-version: ${{ inputs.python-version }}
         update-environment: false
 
+    - name: Install dependencies
+      id: deps
+      shell: bash
+      env:
+        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: bash "$GITHUB_ACTION_PATH/../shared/install.sh"
+
     - name: "Career Coach: analyze job fit"
       id: run
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         CC_TARGET: analyze
-        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+        CC_VENV: ${{ steps.deps.outputs.venv }}
         LITELLM_BASE_URL: ${{ inputs.litellm-base-url }}
         LITELLM_API_KEY: ${{ inputs.litellm-api-key }}
         LITELLM_MODEL: ${{ inputs.litellm-model }}
