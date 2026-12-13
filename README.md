@@ -1,9 +1,14 @@
+# LLM-Career-Coach
+
 [![Secret scan](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml)
 [![Tests](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 [![Coverage](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 [![Tests Passing](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/tests-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
-
-# LLM-Career-Coach
+<br>
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE.md)
+[![Release](https://img.shields.io/github/v/release/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/releases)
+[![Sponsor on Ko-fi](https://img.shields.io/badge/sponsor-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/djdole)
+[![Buy Me a Coffee](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dennis.dole)
 
 GitHub Actions that generate resumes, cover letters and a profile README from a
 `profile.json` knowledge base kept in **your** repository, using your own LiteLLM/Ollama server.
