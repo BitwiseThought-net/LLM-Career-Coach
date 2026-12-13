@@ -1,5 +1,5 @@
 name: "LLM Career Coach"
-description: "Generate resumes, cover letters and a profile README from profile.json with your own LiteLLM server."
+description: "Resumes, cover letters, profile README and job-fit analysis with upskilling links, using your own LLM."
 author: 'Dennis Dole via BitwiseThought-net'
 
 branding:
