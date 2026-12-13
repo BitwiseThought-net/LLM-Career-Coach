@@ -137,6 +137,71 @@ For anything else, add a line under `with:` in **each** step that needs it:
 - If a key or token may have leaked, revoke it first, then save the replacement as the secret.
 - GitHub masks secret values in logs, but not the contents of `profile.json` or model output.
 
+## Troubleshooting long model requests
+
+Each completion is a single request that returns nothing until the model has finished. A local
+model can take many minutes, and every hop between the runner and the model has its own limit.
+All of them must allow for the slowest request.
+
+| Error in the step log | Likely cause | Fix |
+|---|---|---|
+| `Request timed out` | The model took longer than `litellm-timeout` (default 550 seconds). | Raise `litellm-timeout` **and** the proxy limits below. |
+| `LiteLLM returned an error (HTTP 504)` | A reverse proxy gave up waiting. | Raise the proxy's read timeout. |
+| `Connection error` after about 4 minutes per attempt | An idle connection from a GitHub-hosted runner was probably dropped. | Use a current `@v1`, which sends TCP keepalives. |
+
+A failed request is tried three times in all, so a step that times out runs for about three
+times `litellm-timeout`. For example, about 28 minutes at the default of 550.
+
+### 1. Nginx Proxy Manager
+
+Under **Hosts > Proxy Hosts**, edit your LiteLLM host, open the **Advanced** tab (a gear icon in
+some versions), and add the following to the custom Nginx configuration. If these directives are
+already there, change their values instead of adding them twice.
+
+```nginx
+proxy_connect_timeout 600s;
+proxy_send_timeout    3600s;
+proxy_read_timeout    3600s;
+send_timeout          3600s;
+client_max_body_size  100M;
+```
+
+Save the host. `proxy_read_timeout` is the important one here. A value of `600s` cuts off any
+reply that takes longer than 10 minutes, whatever `litellm-timeout` says.
+
+### 2. Your workflow
+
+Add `litellm-timeout` under `with:` in **each** generate step:
+
+```yaml
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-timeout: '3000'
+```
+
+Keep it lower than the proxy's read timeout. A job on a GitHub-hosted runner also ends after
+6 hours at most.
+
+### 3. LiteLLM
+
+If your LiteLLM `config.yaml` sets a request timeout, make it at least as large, then restart
+LiteLLM:
+
+```yaml
+litellm_settings:
+  request_timeout: 3000
+```
+
+### 4. Run again and measure
+
+Start a new run from the **Actions** tab. Your Ollama logs show how long each request takes.
+Use that to lower the timeouts, leaving a comfortable margin.
+
+If requests are still too slow, try a smaller or faster model with `LITELLM_MODEL`, and check the
+quality of its output. Lowering `litellm-max-tokens` also limits generation time, but can cut a
+document short.
+
 ## Templates
 
 | Action | `template` blank | `template` set |
