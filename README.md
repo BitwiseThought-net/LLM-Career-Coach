@@ -1,5 +1,7 @@
 [![Secret scan](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml)
 [![Tests](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
+[![Coverage](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
+[![Tests Passing](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/tests-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 
 # LLM-Career-Coach
 

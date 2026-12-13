@@ -33,3 +33,8 @@ generated/*Job Fit Analysis.*
 .testmondata-journal
 
 *.swp
+
+# Test reports used to build the badges
+coverage.xml
+test-results.xml
+.coverage

@@ -23,4 +23,50 @@ jobs:
       - run: |
           pip install --require-hashes --only-binary=:all: -r requirements.lock
       - run: pip install -r requirements-test.txt
-      - run: pytest --testmon-noselect
+      # "-o addopts=" turns off testmon (see pytest.ini), which clashes with --cov.
+      - run: |
+          pytest -o addopts= --cov=generator --cov-report=term --cov-report=xml:coverage.xml --junitxml=test-results.xml
+      # Runs after failing tests too, so the badges do not keep claiming a pass.
+      - name: Generate badges
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p badges
+          genbadge tests -i test-results.xml -o badges/tests-badge.svg --local
+          genbadge coverage -i coverage.xml -o badges/coverage-badge.svg --local
+      - name: Upload badges
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: badges
+          path: badges/
+
+  # Separate job: only this one can write, and it installs and runs nothing.
+  badges:
+    needs: pytest
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: badges
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: badges
+          path: badges
+      - name: Commit changed badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add badges/*.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update test and coverage badges [skip ci]"
+          gh auth setup-git
+          git push origin HEAD:main
