@@ -8,6 +8,7 @@
 📱 {{PHONE}}<br>
 🔗 [ORCID]({{ORCID_URL}})<br>
 🔗 [{{LINKEDIN_DISPLAY}}]({{LINKEDIN_URL}})<br>
+🔗 [{{GITHUB_DISPLAY}}]({{GITHUB_URL}})<br>
 🔗 [{{PORTFOLIO_DISPLAY}}]({{PORTFOLIO_URL}})
 
 ---
