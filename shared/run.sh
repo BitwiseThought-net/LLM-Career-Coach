@@ -5,7 +5,19 @@
 set -euo pipefail
 
 ACTION_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-: "${CC_TARGET:?CC_TARGET must be set by the action}"
+: "${CC_TARGET:?No task given. Use resume, coverletter, readme, analyze or profile.}"
+
+# The root action passes the task name and one shared naming-template input.
+[ "$CC_TARGET" != "coverletter" ] || CC_TARGET=cover_letter
+case "$CC_TARGET" in
+  resume|cover_letter|readme|analyze|profile) ;;
+  *) echo "::error::Unknown task '$CC_TARGET'. Use resume, coverletter, readme, analyze or profile."; exit 1 ;;
+esac
+default_name() { printf '<{JobAcronym}/>{FirstName} {LastName} %s< ({JobAcronym})>.{Extension}' "$1"; }
+case "$CC_TARGET" in
+  resume) export RESUME_NAMING_TEMPLATE="${CC_NAMING_TEMPLATE:-${RESUME_NAMING_TEMPLATE:-$(default_name Resume)}}" ;;
+  cover_letter) export COVERLETTER_NAMING_TEMPLATE="${CC_NAMING_TEMPLATE:-${COVERLETTER_NAMING_TEMPLATE:-$(default_name 'Cover Letter')}}" ;;
+esac
 
 # An input left blank must fall back to generator.py's default, not become "".
 for name in LITELLM_MODEL LITELLM_MAX_TOKENS OLLAMA_NUM_CTX LITELLM_TIMEOUT \

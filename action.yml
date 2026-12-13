@@ -1,0 +1,144 @@
+name: "LLM Career Coach"
+description: "Generate resumes, cover letters and a profile README from profile.json with your own LiteLLM server."
+author: BitwiseThought-net
+
+branding:
+  icon: file-text
+  color: blue
+
+inputs:
+  task:
+    description: "What to do: resume, coverletter, readme, analyze or profile (profile deletes the source files it reads)."
+    required: true
+  litellm-base-url:
+    description: "LiteLLM proxy base URL (pass a secret)."
+    required: true
+  litellm-api-key:
+    description: "LiteLLM API key (pass a secret)."
+    required: true
+  litellm-model:
+    description: "Model name LiteLLM routes to."
+    required: false
+    default: "qwen3.8:latest"
+  litellm-max-tokens:
+    description: "Maximum output tokens per call."
+    required: false
+    default: "10000"
+  ollama-num-ctx:
+    description: "Ollama context window."
+    required: false
+    default: "16384"
+  litellm-timeout:
+    description: "Seconds to wait for one completion."
+    required: false
+    default: "550"
+  litellm-keep-alive:
+    description: "How long Ollama keeps the model loaded."
+    required: false
+    default: "30m"
+  knowledge-base:
+    description: "Path or http(s) URL of profile.json."
+    required: false
+    default: "profile.json"
+  knowledge-base-token:
+    description: "Token for a private knowledge-base URL."
+    required: false
+    default: ""
+  preflight:
+    description: "Check LiteLLM is reachable first ('false' to skip)."
+    required: false
+    default: "true"
+  variants:
+    description: "JSON array of variants."
+    required: false
+    default: "[\"SDE\", \"SDET\"]"
+  output-folder:
+    description: "Folder for generated files."
+    required: false
+    default: "generated"
+  naming-template:
+    description: "File naming template for resume or coverletter. Blank: the default for the task."
+    required: false
+    default: ""
+  template:
+    description: "Template path for resume, readme or analyze. Blank: your repo's copy, else the bundled default."
+    required: false
+    default: ""
+  working-directory:
+    description: "Directory holding your files."
+    required: false
+    default: "."
+  python-version:
+    description: "Python used to run the generator."
+    required: false
+    default: "3.12"
+  output:
+    description: "README path to write."
+    required: false
+    default: "README.md"
+  email-tag:
+    description: "Optional +tag for the mailto: link."
+    required: false
+    default: ""
+  job-description:
+    description: "For task analyze: job posting URL, file path, or text."
+    required: false
+    default: ""
+  data-folder:
+    description: "Folder of source documents."
+    required: false
+    default: "data"
+  draft-output:
+    description: "Where to write the updated profile."
+    required: false
+    default: "profile.json"
+
+outputs:
+  report:
+    description: Path of the Markdown report (task analyze).
+    value: ${{ steps.run.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
+    - name: Install dependencies
+      id: deps
+      shell: bash
+      env:
+        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: bash "$GITHUB_ACTION_PATH/shared/install.sh"
+
+    - name: "Career Coach: ${{ inputs.task }}"
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CC_TARGET: ${{ inputs.task }}
+        CC_VENV: ${{ steps.deps.outputs.venv }}
+        LITELLM_BASE_URL: ${{ inputs.litellm-base-url }}
+        LITELLM_API_KEY: ${{ inputs.litellm-api-key }}
+        LITELLM_MODEL: ${{ inputs.litellm-model }}
+        LITELLM_MAX_TOKENS: ${{ inputs.litellm-max-tokens }}
+        OLLAMA_NUM_CTX: ${{ inputs.ollama-num-ctx }}
+        LITELLM_TIMEOUT: ${{ inputs.litellm-timeout }}
+        LITELLM_KEEP_ALIVE: ${{ inputs.litellm-keep-alive }}
+        KNOWLEDGE_BASE: ${{ inputs.knowledge-base }}
+        KNOWLEDGE_BASE_URL_TOKEN: ${{ inputs.knowledge-base-token }}
+        CC_PREFLIGHT: ${{ inputs.preflight }}
+        VARIANTS: ${{ inputs.variants }}
+        OUTPUT_FOLDER: ${{ inputs.output-folder }}
+        CC_TEMPLATE: ${{ inputs.template }}
+        README_OUTPUT: ${{ inputs.output }}
+        EMAIL_TAG_ADDRESS: ${{ inputs.email-tag }}
+        CC_JOB_DESCRIPTION: ${{ inputs.job-description }}
+        DATA: ${{ inputs.data-folder }}
+        KNOWLEDGE_BASE_DRAFT: ${{ inputs.draft-output }}
+        CC_NAMING_TEMPLATE: ${{ inputs.naming-template }}
+      run: bash "$GITHUB_ACTION_PATH/shared/run.sh"

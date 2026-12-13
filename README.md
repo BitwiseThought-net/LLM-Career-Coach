@@ -3,6 +3,25 @@
 GitHub Actions that generate resumes, cover letters and a profile README from a
 `profile.json` knowledge base kept in **your** repository, using your own LiteLLM/Ollama server.
 
+**You need your own LiteLLM server** that the workflow runner can reach. No model is included.
+
+## Usage
+
+Use the root action and choose a `task`:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: BitwiseThought-net/LLM-Career-Coach@v1
+  with:
+    task: resume   # resume, coverletter, readme, analyze or profile
+    litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+    litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+    litellm-model: ${{ vars.LITELLM_MODEL }}
+```
+
+The same tasks are also available as separate actions, for example
+`BitwiseThought-net/LLM-Career-Coach/generate-resume@v1`:
+
 | Action | Writes |
 |---|---|
 | `generate-resume` | `generated/`: pdf, docx, txt, md, json per variant |
@@ -244,3 +263,8 @@ are left out:
 
     uv pip compile requirements.txt --universal --python-version 3.10 \
       --generate-hashes --exclude-newer YYYY-MM-DD --upgrade -o requirements.lock
+
+## License
+
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE.md)
+(CC BY-NC-SA 4.0).
