@@ -20,6 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       # Test against the same locked versions the actions install.
-      - run: pip install --require-hashes --only-binary=:all: -r requirements.lock
+      - run: |
+          pip install --require-hashes --only-binary=:all: -r requirements.lock
       - run: pip install -r requirements-test.txt
       - run: pytest --testmon-noselect
