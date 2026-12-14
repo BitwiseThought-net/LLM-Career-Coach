@@ -9,39 +9,65 @@
 [![Release](https://img.shields.io/github/v/release/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/releases)
 [![Sponsor on Ko-fi](https://img.shields.io/badge/sponsor-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/bitwisethought)
 [![Buy Me a Coffee](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/bitwisethought)
+[![thanks.dev](https://img.shields.io/badge/sponsor-thanks.dev-black)](https://thanks.dev/u/gh/djdole)
+<br>
+[![Marketplace](https://img.shields.io/badge/marketplace-LLM%20Career%20Coach-blue?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/llm-career-coach)
+[![Last commit](https://img.shields.io/github/last-commit/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/commits/main)
 
-Turn one file, `profile.json`, into tailored job application documents with your own
-LiteLLM/Ollama server:
+Turn one file, `profile.json`, into tailored resumes, cover letters and a GitHub profile README,
+using your own LiteLLM/Ollama server. No usage limits, subscriptions or token costs from this project.
 
-- **[Create your `profile.json`](#create-your-profilejson)** from the resumes and other documents you already have.
-- **Generate resumes and cover letters**, in several [variants](#variants-and-file-names), and a GitHub profile README.
-- **[Analyze a job description](#analyze-a-job-description)** against your profile: fit score, matched and missing qualifications.
-- **Close the gaps**: the analysis suggests online resources for each missing skill, preferring free ones.
+- **Build `profile.json`** from the resumes and other documents you already have.
+- **Regenerate automatically** whenever your profile or templates change.
+- **Analyze a job description** against your profile: fit score, matched and missing qualifications.
+- **Close the gaps**: the analysis tells you what to learn and suggests online resources, preferring free ones.
+- **Send results** by email, webhook or Git push, if you want them somewhere else.
 
-Run it as GitHub Actions in your own repository, or on your own computer.
-
-**You need your own LiteLLM server.** No model is included.
+**You need your own LiteLLM server** that the workflow runner can reach. No model is included.
 
 ## Contents
 
-- [Create your profile.json](#create-your-profilejson)
-- [Set up your profile repository](#set-up-your-profile-repository)
+- [Quick start: from an empty repository](#quick-start-from-an-empty-repository)
 - [Analyze a job description](#analyze-a-job-description)
-- [Actions](#actions)
-- [Variants and file names](#variants-and-file-names)
-- [Setting your values securely](#setting-your-values-securely)
-- [Troubleshooting long model requests](#troubleshooting-long-model-requests)
-- [Templates](#templates)
-- [Inputs](#inputs)
+- [Send your results somewhere else](#send-your-results-somewhere-else)
+- [Customize your documents](#customize-your-documents)
+- [Actions and inputs](#actions-and-inputs)
 - [Run on your own computer](#run-on-your-own-computer)
+- [Secrets and variables](#secrets-and-variables)
+- [Troubleshooting](#troubleshooting)
 - [Privacy](#privacy)
+- [Development](#development)
 
-## Create your profile.json
+## Quick start: from an empty repository
+
+Replace `CLIENT_USERNAME` with your GitHub username everywhere.
+
+### 1. Create your profile repository
+
+[Create a new repository](https://github.com/new) with the same name as your username. Make it
+**Public** so that GitHub shows its `README.md` on your profile, and tick **Add a README file** so
+that it has a `main` branch.
+
+### 2. Check your model server
+
+Your LiteLLM proxy needs a URL that GitHub's runners can reach, and a key. List the models the key
+can use, and note one:
+
+    curl -H "Authorization: Bearer YOUR_KEY" https://YOUR_LITELLM_HOST/v1/models
+
+If the server is only on your home network, you need a self-hosted runner and the
+`CAREER_COACH_RUNNER` variable set to `self-hosted`. Do not attach a self-hosted runner to a public
+repository without restricting which workflows and contributors can use it.
+
+For a slow or local model, also raise your reverse proxy's timeouts. See
+[Troubleshooting](#troubleshooting).
+
+### 3. Create `profile.json`
 
 `profile.json` is your knowledge base. The model is told to use only what is in it, so check it
 carefully: mistakes there end up in your documents.
 
-### 1. Start from this example
+#### Start from this example
 
 Save it as `profile.json` and replace the sample values with your own, including at least one
 real job. These are the sections the generators need.
@@ -93,7 +119,7 @@ real job. These are the sections the generators need.
 `summary_variants.SDE` is required, because it is the fallback for variants without their own
 summary. The README generator also uses it.
 
-### 2. Let the builder add the rest
+#### Optional: let the builder add the rest
 
 The profile builder reads your documents (`.pdf`, `.docx`, `.txt`, `.md`, `.json` or `.xml`)
 and adds what it finds, following the shape of the file you started. PDFs must contain
@@ -149,56 +175,117 @@ The action removes the files it read from the runner only, not from your reposit
 
 </details>
 
-## Set up your profile repository
+When it is ready, add it to your repository with **Add file > Create new file**, named `profile.json`.
+Your repository is public, so anyone can read it.
 
-Your profile repository is the one named after you: `CLIENT_USERNAME/CLIENT_USERNAME`. GitHub
-shows its `README.md` on your profile page if the repository is public.
-Replace `CLIENT_USERNAME` below with your GitHub username.
+### 4. Add your secrets and variables
 
-The files to copy are in [`examples/client/`](examples/client):
+In your repository, open **Settings > Secrets and variables > Actions**.
 
-| Example file | Put it in your repository at | Needed |
+| Kind | Name | Value |
 |---|---|---|
-| [`.github/workflows/generate-files.yml`](examples/client/.github/workflows/generate-files.yml) | `.github/workflows/generate-files.yml` | Yes |
-| [`README.template.md`](examples/client/README.template.md) | `README.template.md` | No, only to change the layout |
-| [`RESUME.template.md`](examples/client/RESUME.template.md) | `RESUME.template.md` | No, only to change the layout |
+| Secret | `LITELLM_BASE_URL` | Your proxy's URL, without `/v1` |
+| Secret | `LITELLM_API_KEY` | A key for your proxy |
+| Variable | `LITELLM_MODEL` | A model from step 2 |
 
-1. **Create the profile repository**, if you do not have one, with the same name as your username.
-2. **Add `profile.json`** at its root. Everything is generated from this file. If you do not
-   have one yet, see [Create your profile.json](#create-your-profilejson).
-3. **Copy the example files.** This clones both repositories side by side and copies all three,
-   replacing any files of the same name:
+See [Secrets and variables](#secrets-and-variables) for the details.
 
-       git clone https://github.com/BitwiseThought-net/LLM-Career-Coach.git
-       git clone https://github.com/CLIENT_USERNAME/CLIENT_USERNAME.git
-       cp -r LLM-Career-Coach/examples/client/. CLIENT_USERNAME/
+### 5. Allow pull requests
 
-4. **Edit two lines** in your copy of `generate-files.yml`:
-   - `VARIANTS`: the resume variants to generate. The example has
-     `'["GENERIC", "SDE", "SDET"]'`. Use names that match your `profile.json`.
-   - `email-tag`: the example has `BitwiseThought-net-LLM-Career-Coach`. Change it to your own tag, or delete the
-     line to use your email address unchanged.
-5. **Commit and push** to `main`:
+Under **Settings > Actions > General**, enable **Allow GitHub Actions to create and approve pull
+requests**.
 
-       cd CLIENT_USERNAME
-       git add .github README.template.md RESUME.template.md profile.json
-       git commit -m "Add Career Coach workflow"
-       git push
+### 6. Add the workflow
 
-6. **Add your secrets**, `LITELLM_BASE_URL` and `LITELLM_API_KEY`, as described in
-   [Setting your values securely](#setting-your-values-securely).
-7. **Allow pull requests:** under **Settings > Actions > General**, enable
-   "Allow GitHub Actions to create and approve pull requests".
-8. **Run it:** open the **Actions** tab, choose **Generate files**, then **Run workflow**.
-   The run started by your first push may have failed if the secrets were not set yet.
-9. **Review and merge** the pull request. It contains `generated/` (resumes and cover letters)
-   and `README.md`. Your profile page does not change until you merge.
+Create `.github/workflows/generate-files.yml` with this content:
 
-The merged `README.md` **replaces your existing one**, so keep a copy of anything you wrote by hand.
+```yaml
+name: Generate files
 
-GitHub-hosted runners must be able to reach your LiteLLM URL. If it is only on your LAN, set the
-`CAREER_COACH_RUNNER` variable to `self-hosted`. Do not attach a self-hosted runner to a public
-repository without restricting which workflows and contributors can use it.
+on:
+  push:
+    branches: [main]
+    # Only these files start a run, so merging the generated pull request does not start another.
+    paths:
+      - profile.json
+      - README.template.md
+      - RESUME.template.md
+      - .github/workflows/generate-files.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: generate-files
+  cancel-in-progress: true
+
+jobs:
+  generate:
+    runs-on: ${{ vars.CAREER_COACH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 360
+    env:
+      VARIANTS: '["SDE"]'   # match the variants in your profile.json
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Generate README.md
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-readme@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-timeout: '3000'
+
+      - name: Generate resumes
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-resume@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-timeout: '3000'
+          variants: ${{ env.VARIANTS }}
+
+      - name: Generate cover letters
+        uses: BitwiseThought-net/LLM-Career-Coach/generate-coverletter@v1
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-model: ${{ vars.LITELLM_MODEL }}
+          litellm-timeout: '3000'
+          variants: ${{ env.VARIANTS }}
+
+      - name: Open a pull request with the generated files
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          branch: auto/generate-files
+          delete-branch: true
+          add-paths: |
+            generated
+            README.md
+          commit-message: Regenerate resumes, cover letters and README
+          title: "Auto: regenerate files from profile.json"
+          body: LLM output. Read the diff before merging.
+```
+
+### 7. Run it, review and merge
+
+Committing the workflow starts the first run. You can also use **Actions > Generate files > Run
+workflow**. When it finishes, open the pull request, read it, and merge it.
+
+- Resumes and cover letters are in `generated/`.
+- `README.md` is your new profile page. It **replaces** the old one.
+
+### 8. Keep it up to date
+
+Edit `profile.json` or a template on `main`. The workflow runs again and opens or updates the pull
+request. To change the layout, copy
+[`README.template.md`](templates/README.template.md) or
+[`RESUME.template.md`](templates/RESUME.template.md) to the root of your repository and edit it.
 
 ## Analyze a job description
 
@@ -209,6 +296,16 @@ The analysis compares a job description with your `profile.json` and reports:
 - **online resources to upskill** for each missing qualification, such as official docs, courses,
   tutorials and books. It prefers free ones and marks them **(Free)**.
 
+### How it helps you fill experience gaps
+
+1. Read **Missing Qualifications** to see what the posting asks for that your profile does not show.
+2. Work through the **Upskill Resources** listed for each gap. Paid resources are marked too, where
+   the model knows of no free one.
+3. When you have really gained the skill, add it to `profile.json`, with a job bullet if you used it.
+4. Run the analysis again to see the new score. Your workflow also regenerates your documents.
+
+If you already have a skill that is listed as missing, your profile does not show it yet. Add it.
+
 The scores and suggestions are a model's judgment. Check that links exist and that a resource
 marked free really is.
 
@@ -217,7 +314,7 @@ pasted text. Some job sites need a login or JavaScript. Paste the text for those
 
 ### On your own computer (private)
 
-[Set up the local tool](#run-on-your-own-computer), then in the folder with your `profile.json`:
+Complete steps 2 and 3 of the quick start, [set up the local tool](#run-on-your-own-computer), then in the folder with your `profile.json`:
 
     KNOWLEDGE_BASE=profile.json \
     ANALYSIS_PROMPT_TEMPLATE="$CAREER_COACH/templates/ANALYSIS_PROMPT.template.txt" \
@@ -256,36 +353,113 @@ jobs:
 Choose **Actions > Analyze job fit > Run workflow**. The report appears in the run summary.
 **In a public repository, anyone can read the report and the job you entered.**
 
-## Actions
+## Send your results somewhere else
 
-Use the root action and choose a `task`:
+These are optional workflow steps that use `curl` and `git`, already present on GitHub's Ubuntu
+runners. In `generate-files.yml`, put them **after** the generate steps. To keep resumes and cover
+letters out of your repository, also remove the pull request step.
 
+Store every address, password and token as a secret.
+
+### Email
+
+This sends the PDFs through **your own** mail account. Add the secrets `SMTP_URL`, `SMTP_USERNAME`,
+`SMTP_PASSWORD` and `EMAIL_TO`. `SMTP_URL` looks like `smtps://smtp.example.com:465`, or
+`smtp://smtp.example.com:587` for STARTTLS. Many providers require an app password.
+
+<!-- step-email -->
 ```yaml
-- uses: actions/checkout@v5
-- uses: BitwiseThought-net/LLM-Career-Coach@v1
-  with:
-    task: resume   # resume, coverletter, readme, analyze or profile
-    litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
-    litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-    litellm-model: ${{ vars.LITELLM_MODEL }}
+- name: Email the results
+  env:
+    SMTP_URL: ${{ secrets.SMTP_URL }}
+    SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+    SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+    EMAIL_TO: ${{ secrets.EMAIL_TO }}
+  run: |
+    attachments=()
+    while IFS= read -r -d '' file; do
+      attachments+=(-F "file=@\"$file\";encoder=base64")
+    done < <(find generated -type f -name '*.pdf' -print0)
+    curl -sS --fail --ssl-reqd "$SMTP_URL" --user "$SMTP_USERNAME:$SMTP_PASSWORD" \
+      --mail-from "<$SMTP_USERNAME>" --mail-rcpt "<$EMAIL_TO>" \
+      -H "From: <$SMTP_USERNAME>" -H "To: <$EMAIL_TO>" -H "Subject: My latest documents" \
+      -F '=(;type=multipart/mixed' -F '=The files are attached.' "${attachments[@]}" -F '=)'
 ```
 
-Each task is also a separate action, such as `BitwiseThought-net/LLM-Career-Coach/generate-resume@v1`:
+### Webhook POST
 
-| Action | `task` | Result |
-|---|---|---|
-| `generate-resume` | `resume` | pdf, docx, txt, md and json per variant, in `generated/` |
-| `generate-coverletter` | `coverletter` | pdf, docx and txt per variant, in `generated/` |
-| `generate-readme` | `readme` | `README.md` |
-| `analyze-job-fit` | `analyze` | A report in the run summary, and its path in the `report` output |
-| `generate-profile` | `profile` | A new or updated profile from the documents in `data/` |
+Add the secrets `WEBHOOK_URL` and `WEBHOOK_TOKEN`. Each file is sent in a multipart field named
+`files`. If your webhook needs no token, remove the `-H` line.
 
-The actions only write files on the runner. Your workflow decides whether to open a pull
-request, commit or upload them. Before calling the model, each action checks that your proxy is
-reachable and accepts the key, and warns if it does not list the model. A reply that fails
-validation is requested once more.
+<!-- step-webhook -->
+```yaml
+- name: Send the results to a webhook
+  env:
+    WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+    WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TOKEN }}
+  run: |
+    files=()
+    while IFS= read -r -d '' file; do
+      files+=(-F "files=@\"$file\"")
+    done < <(find generated -type f -print0)
+    curl -sS --fail-with-body --proto '=https' \
+      -H "Authorization: Bearer $WEBHOOK_TOKEN" \
+      "${files[@]}" "$WEBHOOK_URL"
+```
 
-## Variants and file names
+### Push to another Git repository
+
+Create the other repository with at least one commit. Make a fine-grained token limited to it, with
+**Contents: Read and write**, and save it as the secret `DELIVERY_TOKEN`.
+
+<!-- step-git -->
+```yaml
+- name: Push the results to another repository
+  env:
+    DELIVERY_TOKEN: ${{ secrets.DELIVERY_TOKEN }}
+    REPO_URL: https://github.com/CLIENT_USERNAME/my-applications.git
+  run: |
+    auth=$(printf 'x-access-token:%s' "$DELIVERY_TOKEN" | base64 -w0)
+    echo "::add-mask::$auth"
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader
+    export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+    dest="$RUNNER_TEMP/delivery"
+    git clone --quiet --depth 1 "$REPO_URL" "$dest"
+    mkdir -p "$dest/resumes"
+    cp -R generated/. "$dest/resumes/"
+    cd "$dest"
+    git add -A
+    if git diff --cached --quiet; then exit 0; fi
+    git -c user.name="github-actions[bot]" \
+      -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+      commit -qm "Deliver results"
+    git push -q origin HEAD
+```
+
+For local runs, the tool can also push by itself with `OUTPUT_REPO`. See
+[Run on your own computer](#run-on-your-own-computer).
+
+### Send a job-fit report
+
+In `analyze-job-fit.yml`, add `id: fit` to the analysis step. The report's path is then
+`${{ steps.fit.outputs.report }}`. For example, to POST it:
+
+<!-- step-report -->
+```yaml
+- name: Send the report to a webhook
+  env:
+    WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+    REPORT: ${{ steps.fit.outputs.report }}
+  run: curl -sS --fail-with-body --proto '=https' -F "files=@\"$REPORT\"" "$WEBHOOK_URL"
+```
+
+To email it, use the email step, add `REPORT: ${{ steps.fit.outputs.report }}` under `env:`, and
+replace the loop with `attachments=(-F "file=@\"$REPORT\";encoder=base64")`.
+
+## Customize your documents
+
+### Variants and file names
 
 A variant is a version of your resume and cover letter aimed at a kind of role. Name them with
 `variants`, a JSON array such as `'["SDE", "SDET", "Product Manager"]'`. The default is
@@ -321,146 +495,7 @@ Items in an optional `certifications` list appear under Education, newest first:
 `name` and `issuer` are required. Set `include_in_resume_education` or
 `include_in_readme_education` to `false` to leave one out.
 
-## Setting your values securely
-
-Replace `CLIENT_USERNAME` with your GitHub username.
-For a repository other than your profile repository, replace the second `CLIENT_USERNAME` with its name.
-
-**Never type a key, token or private URL into a workflow file, `profile.json` or a template.**
-Store it as a secret and refer to it by name.
-
-### Secrets
-
-Open `https://github.com/CLIENT_USERNAME/CLIENT_USERNAME/settings/secrets/actions`,
-choose **New repository secret**, enter the name and value, then choose **Add secret**.
-
-| Secret name | Action input | Needed | Value |
-|---|---|---|---|
-| `LITELLM_BASE_URL` | `litellm-base-url` | Always | Base URL of your LiteLLM proxy, without `/v1`. Use `https://` if it is reached over the internet. |
-| `LITELLM_API_KEY` | `litellm-api-key` | Always | A key that your proxy accepts. |
-| `KNOWLEDGE_BASE_URL_TOKEN` | `knowledge-base-token` | Only for a private `knowledge-base` URL | A fine-grained token limited to that one repository, with read-only **Contents** access. |
-
-GitHub does not show a secret again after you save it. To change one, update it with a new value.
-
-With the [GitHub CLI](https://cli.github.com), you can do the same. Each command prompts for the
-value, which keeps it out of your shell history:
-
-    gh secret set LITELLM_BASE_URL --repo CLIENT_USERNAME/CLIENT_USERNAME
-    gh secret set LITELLM_API_KEY --repo CLIENT_USERNAME/CLIENT_USERNAME
-
-### Variables (not sensitive)
-
-Open `https://github.com/CLIENT_USERNAME/CLIENT_USERNAME/settings/variables/actions`
-and choose **New repository variable**. Variables are readable as plain text, so do not put
-secrets here.
-
-| Variable name | Used for | Default |
-|---|---|---|
-| `LITELLM_MODEL` | `litellm-model` | `qwen3.8:latest` |
-| `CAREER_COACH_RUNNER` | The job's `runs-on` | `ubuntu-latest` |
-
-### Choosing a model
-
-Set `LITELLM_MODEL` to a model your proxy serves, such as `llama3.3`. A repository **variable** is
-the right place, because a model name is not sensitive. The example workflow also reads a secret
-of that name if no variable is set. Left unset, the actions use `qwen3.8:latest`.
-
-To list the models your key can use, from a clone of this repository:
-
-    cd tools
-    cp .env.template .env    # then fill in your URL and key
-    ./getModels.sh
-
-`tools/.env` is ignored by git. Do not commit it.
-
-### Passing values to the actions
-
-Saving a secret or variable does nothing until the workflow passes it to a step. The
-[example workflow](examples/client/.github/workflows/generate-files.yml) already passes
-`LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` and `CAREER_COACH_RUNNER`.
-For anything else, add a line under `with:` in **each** step that needs it:
-
-```yaml
-        with:
-          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
-          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          knowledge-base: ${{ vars.KNOWLEDGE_BASE }}                      # optional
-          knowledge-base-token: ${{ secrets.KNOWLEDGE_BASE_URL_TOKEN }}   # optional
-```
-
-### Protecting the key
-
-- Give this workflow its own key instead of your LiteLLM master key. If your proxy has
-  virtual keys enabled, limit the key to the model you use. You can then revoke it on its own.
-- If a key or token may have leaked, revoke it first, then save the replacement as the secret.
-- GitHub masks secret values in logs, but not the contents of `profile.json` or model output.
-
-## Troubleshooting long model requests
-
-Each completion is a single request that returns nothing until the model has finished. A local
-model can take many minutes, and every hop between the runner and the model has its own limit.
-All of them must allow for the slowest request.
-
-| Error in the step log | Likely cause | Fix |
-|---|---|---|
-| `Request timed out` | The model took longer than `litellm-timeout` (default 550 seconds). | Raise `litellm-timeout` **and** the proxy limits below. |
-| `LiteLLM returned an error (HTTP 504)` | A reverse proxy gave up waiting. | Raise the proxy's read timeout. |
-| `Connection error` after about 4 minutes per attempt | An idle connection from a GitHub-hosted runner was probably dropped. | Use a current `@v1`, which sends TCP keepalives. |
-
-A failed request is tried three times in all, so a step that times out runs for about three
-times `litellm-timeout`. For example, about 28 minutes at the default of 550.
-
-### 1. Nginx Proxy Manager
-
-Under **Hosts > Proxy Hosts**, edit your LiteLLM host, open the **Advanced** tab (a gear icon in
-some versions), and add the following to the custom Nginx configuration. If these directives are
-already there, change their values instead of adding them twice.
-
-```nginx
-proxy_connect_timeout 600s;
-proxy_send_timeout    3600s;
-proxy_read_timeout    3600s;
-send_timeout          3600s;
-client_max_body_size  100M;
-```
-
-Save the host. `proxy_read_timeout` is the important one here. A value of `600s` cuts off any
-reply that takes longer than 10 minutes, whatever `litellm-timeout` says.
-
-### 2. Your workflow
-
-Add `litellm-timeout` under `with:` in **each** generate step:
-
-```yaml
-        with:
-          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
-          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          litellm-timeout: '3000'
-```
-
-Keep it lower than the proxy's read timeout. A job on a GitHub-hosted runner also ends after
-6 hours at most.
-
-### 3. LiteLLM
-
-If your LiteLLM `config.yaml` sets a request timeout, make it at least as large, then restart
-LiteLLM:
-
-```yaml
-litellm_settings:
-  request_timeout: 3000
-```
-
-### 4. Run again and measure
-
-Start a new run from the **Actions** tab. Your Ollama logs show how long each request takes.
-Use that to lower the timeouts, leaving a comfortable margin.
-
-If requests are still too slow, try a smaller or faster model with `LITELLM_MODEL`, and check the
-quality of its output. Lowering `litellm-max-tokens` also limits generation time, but can cut a
-document short.
-
-## Templates
+### Templates
 
 | Action | `template` blank | `template` set |
 |---|---|---|
@@ -470,7 +505,38 @@ document short.
 
 Cover letters use `cover_letter_building_blocks.generic_fallback_template` from `profile.json`.
 
-## Inputs
+## Actions and inputs
+
+The [Marketplace](https://github.com/marketplace/actions/llm-career-coach) action is the root action below.
+
+Use the root action and choose a `task`:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: BitwiseThought-net/LLM-Career-Coach@v1
+  with:
+    task: resume   # resume, coverletter, readme, analyze or profile
+    litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+    litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+    litellm-model: ${{ vars.LITELLM_MODEL }}
+```
+
+Each task is also a separate action, such as `BitwiseThought-net/LLM-Career-Coach/generate-resume@v1`:
+
+| Action | `task` | Result |
+|---|---|---|
+| `generate-resume` | `resume` | pdf, docx, txt, md and json per variant, in `generated/` |
+| `generate-coverletter` | `coverletter` | pdf, docx and txt per variant, in `generated/` |
+| `generate-readme` | `readme` | `README.md` |
+| `analyze-job-fit` | `analyze` | A report in the run summary, and its path in the `report` output |
+| `generate-profile` | `profile` | A new or updated profile from the documents in `data/` |
+
+The actions only write files on the runner. Your workflow decides whether to open a pull
+request, commit or upload them. Before calling the model, each action checks that your proxy is
+reachable and accepts the key, and warns if it does not list the model. A reply that fails
+validation is requested once more.
+
+### Inputs
 
 Inputs for every action:
 
@@ -535,16 +601,152 @@ These are available only when running locally:
   `OUTPUT_REPO_AUTHOR_NAME`, `OUTPUT_REPO_AUTHOR_EMAIL`, `OUTPUT_REPO_COMMIT_MESSAGE`,
   `OUTPUT_REPO_CLONE_DIR` and `OUTPUT_REPO_PUSH=false`. Set the author name and email yourself.
 
+## Secrets and variables
+
+Replace `CLIENT_USERNAME` with your GitHub username.
+For a repository other than your profile repository, replace the second `CLIENT_USERNAME` with its name.
+
+**Never type a key, token or private URL into a workflow file, `profile.json` or a template.**
+Store it as a secret and refer to it by name.
+
+### Secrets
+
+Open `https://github.com/CLIENT_USERNAME/CLIENT_USERNAME/settings/secrets/actions`,
+choose **New repository secret**, enter the name and value, then choose **Add secret**.
+
+| Secret name | Action input | Needed | Value |
+|---|---|---|---|
+| `LITELLM_BASE_URL` | `litellm-base-url` | Always | Base URL of your LiteLLM proxy, without `/v1`. Use `https://` if it is reached over the internet. |
+| `LITELLM_API_KEY` | `litellm-api-key` | Always | A key that your proxy accepts. |
+| `KNOWLEDGE_BASE_URL_TOKEN` | `knowledge-base-token` | Only for a private `knowledge-base` URL | A fine-grained token limited to that one repository, with read-only **Contents** access. |
+
+GitHub does not show a secret again after you save it. To change one, update it with a new value.
+
+With the [GitHub CLI](https://cli.github.com), you can do the same. Each command prompts for the
+value, which keeps it out of your shell history:
+
+    gh secret set LITELLM_BASE_URL --repo CLIENT_USERNAME/CLIENT_USERNAME
+    gh secret set LITELLM_API_KEY --repo CLIENT_USERNAME/CLIENT_USERNAME
+
+### Variables (not sensitive)
+
+Open `https://github.com/CLIENT_USERNAME/CLIENT_USERNAME/settings/variables/actions`
+and choose **New repository variable**. Variables are readable as plain text, so do not put
+secrets here.
+
+| Variable name | Used for | Default |
+|---|---|---|
+| `LITELLM_MODEL` | `litellm-model` | `qwen3.8:latest` |
+| `CAREER_COACH_RUNNER` | The job's `runs-on` | `ubuntu-latest` |
+
+### Choosing a model
+
+Set `LITELLM_MODEL` to a model your proxy serves, such as `llama3.3`. A repository **variable** is
+the right place, because a model name is not sensitive. The workflow in `examples/client/` also reads a secret
+of that name if no variable is set; the quick start one reads only the variable. Left unset, the actions use `qwen3.8:latest`.
+
+To list the models your key can use, from a clone of this repository:
+
+    cd tools
+    cp .env.template .env    # then fill in your URL and key
+    ./getModels.sh
+
+`tools/.env` is ignored by git. Do not commit it.
+
+### Passing values to the actions
+
+Saving a secret or variable does nothing until the workflow passes it to a step. The
+[quick start workflow](#6-add-the-workflow) already passes
+`LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` and `CAREER_COACH_RUNNER`.
+A second copy is in [`examples/client/`](examples/client).
+For anything else, add a line under `with:` in **each** step that needs it:
+
+```yaml
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          knowledge-base: ${{ vars.KNOWLEDGE_BASE }}                      # optional
+          knowledge-base-token: ${{ secrets.KNOWLEDGE_BASE_URL_TOKEN }}   # optional
+```
+
+### Protecting the key
+
+- Give this workflow its own key instead of your LiteLLM master key. If your proxy has
+  virtual keys enabled, limit the key to the model you use. You can then revoke it on its own.
+- If a key or token may have leaked, revoke it first, then save the replacement as the secret.
+- GitHub masks secret values in logs, but not the contents of `profile.json` or model output.
+
+## Troubleshooting
+
+### Long model requests
+
+Each completion is a single request that returns nothing until the model has finished. A local
+model can take many minutes, and every hop between the runner and the model has its own limit.
+All of them must allow for the slowest request.
+
+| Error in the step log | Likely cause | Fix |
+|---|---|---|
+| `Request timed out` | The model took longer than `litellm-timeout` (default 550 seconds). | Raise `litellm-timeout` **and** the proxy limits below. |
+| `LiteLLM returned an error (HTTP 504)` | A reverse proxy gave up waiting. | Raise the proxy's read timeout. |
+| `Connection error` after about 4 minutes per attempt | An idle connection from a GitHub-hosted runner was probably dropped. | Use a current `@v1`, which sends TCP keepalives. |
+
+A failed request is tried three times in all, so a step that times out runs for about three
+times `litellm-timeout`. For example, about 28 minutes at the default of 550.
+
+#### 1. Nginx Proxy Manager
+
+Under **Hosts > Proxy Hosts**, edit your LiteLLM host, open the **Advanced** tab (a gear icon in
+some versions), and add the following to the custom Nginx configuration. If these directives are
+already there, change their values instead of adding them twice.
+
+```nginx
+proxy_connect_timeout 600s;
+proxy_send_timeout    3600s;
+proxy_read_timeout    3600s;
+send_timeout          3600s;
+client_max_body_size  100M;
+```
+
+Save the host. `proxy_read_timeout` is the important one here. A value of `600s` cuts off any
+reply that takes longer than 10 minutes, whatever `litellm-timeout` says.
+
+#### 2. Your workflow
+
+Add `litellm-timeout` under `with:` in **each** generate step:
+
+```yaml
+        with:
+          litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
+          litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
+          litellm-timeout: '3000'
+```
+
+Keep it lower than the proxy's read timeout. A job on a GitHub-hosted runner also ends after
+6 hours at most.
+
+#### 3. LiteLLM
+
+If your LiteLLM `config.yaml` sets a request timeout, make it at least as large, then restart
+LiteLLM:
+
+```yaml
+litellm_settings:
+  request_timeout: 3000
+```
+
+#### 4. Run again and measure
+
+Start a new run from the **Actions** tab. Your Ollama logs show how long each request takes.
+Use that to lower the timeouts, leaving a comfortable margin.
+
+If requests are still too slow, try a smaller or faster model with `LITELLM_MODEL`, and check the
+quality of its output. Lowering `litellm-max-tokens` also limits generation time, but can cut a
+document short.
+
 ## Privacy
 
 In a public repository, generated files, run logs and artifacts are visible to others, and
 failed model output is printed to the log. It can contain anything in `profile.json`.
-
-## Releasing
-
-Client workflows use `@v1`. This repository must be public for another account to use it.
-
-    git tag -f v1 && git push -f origin v1
 
 ## Development
 
@@ -560,6 +762,15 @@ are left out:
 
     uv pip compile requirements.txt --universal --python-version 3.10 \
       --generate-hashes --exclude-newer YYYY-MM-DD --upgrade -o requirements.lock
+
+### Releasing
+
+Client workflows use `@v1`. This repository must be public for another account to use it.
+
+For each compatible release, add a new version tag and move `v1` to it:
+
+    git tag v1.0.1 && git tag -f v1
+    git push origin v1.0.1 && git push -f origin v1
 
 ## License
 
