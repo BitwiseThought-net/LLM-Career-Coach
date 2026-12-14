@@ -1,5 +1,8 @@
 # LLM-Career-Coach
 
+[![Marketplace](https://img.shields.io/badge/marketplace-LLM%20Career%20Coach-blue?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/llm-career-coach)
+[![Last commit](https://img.shields.io/github/last-commit/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/commits/main)
+<br>
 [![Secret scan](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/secret-scan.yml)
 [![Tests](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml/badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 [![Coverage](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
@@ -10,9 +13,6 @@
 [![Sponsor on Ko-fi](https://img.shields.io/badge/sponsor-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/bitwisethought)
 [![Buy Me a Coffee](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/bitwisethought)
 [![thanks.dev](https://img.shields.io/badge/sponsor-thanks.dev-black)](https://thanks.dev/u/gh/djdole)
-<br>
-[![Marketplace](https://img.shields.io/badge/marketplace-LLM%20Career%20Coach-blue?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/llm-career-coach)
-[![Last commit](https://img.shields.io/github/last-commit/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/commits/main)
 
 Turn one file, `profile.json`, into tailored resumes, cover letters and a GitHub profile README,
 using your own LiteLLM/Ollama server. No usage limits, subscriptions or token costs from this project.
