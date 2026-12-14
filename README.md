@@ -18,7 +18,7 @@ Turn one file, `profile.json`, into tailored resumes, cover letters and a GitHub
 using your own LiteLLM/Ollama server. No usage limits, subscriptions or token costs from this project.
 
 - **Build `profile.json`** from the resumes and other documents you already have.
-- **Regenerate automatically** whenever your profile or templates change.
+- **Update resumes and profile automatically** whenever your profile or templates change.
 - **Analyze a job description** against your profile: fit score, matched and missing qualifications.
 - **Close the gaps**: the analysis tells you what to learn and suggests online resources, preferring free ones.
 - **Send results** by email, webhook or Git push, if you want them somewhere else.
