@@ -197,7 +197,7 @@ requests**.
 
 ### 6. Add the workflow
 
-Create `.github/workflows/generate-files.yml` with this content:
+Create `.github/workflows/auto-generate.yml` with this content:
 
 ```yaml
 name: Generate files
@@ -210,7 +210,7 @@ on:
       - profile.json
       - README.template.md
       - RESUME.template.md
-      - .github/workflows/generate-files.yml
+      - .github/workflows/auto-generate.yml
   workflow_dispatch:
 
 permissions:
@@ -365,7 +365,7 @@ instead. It needs the email secrets listed in [Email](#email).
 ## Send your results somewhere else
 
 These are optional workflow steps that use `curl` and `git`, already present on GitHub's Ubuntu
-runners. In `generate-files.yml`, put them **after** the generate steps. To keep resumes and cover
+runners. In `auto-generate.yml`, put them **after** the generate steps. To keep resumes and cover
 letters out of your repository, also remove the pull request step.
 
 Store every address, password and token as a secret.
