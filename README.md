@@ -272,6 +272,9 @@ jobs:
           body: LLM output. Read the diff before merging.
 ```
 
+This workflow is also in [`examples/client/.github/workflows/auto-generate.yml`](examples/client/.github/workflows/auto-generate.yml),
+which adds a timestamp to the commit message.
+
 ### 7. Run it, review and merge
 
 Committing the workflow starts the first run. You can also use **Actions > Generate files > Run
@@ -353,6 +356,10 @@ jobs:
 ```
 
 Choose **Actions > Analyze job fit > Run workflow**. The report appears in the run summary.
+
+To also receive the report by email, as HTML and plain text, use
+[`examples/client/.github/workflows/analyze-job-fit.yml`](examples/client/.github/workflows/analyze-job-fit.yml)
+instead. It needs the email secrets listed in [Email](#email).
 **In a public repository, anyone can read the report and the job you entered.**
 
 ## Send your results somewhere else
@@ -368,6 +375,9 @@ Store every address, password and token as a secret.
 This sends the PDFs through **your own** mail account. Add the secrets `SMTP_URL`, `SMTP_USERNAME`,
 `SMTP_PASSWORD` and `EMAIL_TO`. `SMTP_URL` looks like `smtps://smtp.example.com:465`, or
 `smtp://smtp.example.com:587` for STARTTLS. Many providers require an app password.
+
+The complete example, which sends the job-fit report as a formatted HTML email, is
+[`examples/client/.github/workflows/analyze-job-fit.yml`](examples/client/.github/workflows/analyze-job-fit.yml).
 
 <!-- step-email -->
 ```yaml
