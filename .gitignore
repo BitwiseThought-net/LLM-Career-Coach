@@ -41,3 +41,12 @@ test-results.xml
 
 # Working notes for LLM coding sessions (see memory/README.md); kept out of the published repo
 memory/
+
+# Data directory
+data/
+
+# agentic-shell, fetched by install_shell.py
+vendor/
+*.egg-info/
+build/
+__pycache__/
