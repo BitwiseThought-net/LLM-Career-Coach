@@ -760,7 +760,7 @@ These are available only when running locally:
 
 Instead of typing the commands above, you can install a custom shell
 ([agentic-shell](https://github.com/BitwiseThought-net/agentic-shell)) with a `coach` agent. It
-works on Linux, macOS and Windows. You need your LiteLLM server. The install script adds Git and
+works on Linux, macOS and Windows. You need your LiteLLM server or a local Ollama. The install script adds Git and
 Python 3.10 or later if they are missing.
 
 Get this repository (with Git, or **Code > Download ZIP** on GitHub if you do not have Git yet).
@@ -777,8 +777,12 @@ Missing tools are installed with your package manager (`apt`, `dnf`, `yum`, `pac
 without [Homebrew](https://brew.sh), install it first if Git or Python is missing.
 
 The installer creates a `career-coach` folder in your home directory (or the folder you name).
-Fill in its `.env`, put your resumes in its `data/`, then run the start command the installer
-printed. Ordinary commands work as usual, and the agent answers when you ask:
+The shell is downloaded to `tools/agentic-shell`. Set `LITELLM_BASE_URL`, `LITELLM_API_KEY` and
+`MODEL_NAME` (a model your backend lists) in `tools/.env` (created from `tools/.env.template` if you have none).
+The shell and the coach both use it.
+LiteLLM is the default. To use a local Ollama instead, uncomment the Option B lines in that file.
+With Ollama, raise its context length (`OLLAMA_CONTEXT_LENGTH`) if long profiles get cut off. Put your resumes in the career folder's `data/`, then run
+the start command the installer printed. Ordinary commands work as usual, and the agent answers when you ask:
 
     custom-shell> @coach build my profile
     custom-shell> @coach write my resume
