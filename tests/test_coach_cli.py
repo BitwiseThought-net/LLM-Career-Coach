@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ import coach_cli
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(coach_cli, "ENV_FILE", tmp_path / "tools.env")
     monkeypatch.setenv("LITELLM_BASE_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("LITELLM_API_KEY", "k")
     return tmp_path
@@ -65,6 +67,58 @@ def test_analyze_rejects_other_input(folder, calls, job):
 
 def test_env_file_does_not_override_the_environment(folder, monkeypatch):
     monkeypatch.delenv("LITELLM_MODEL", raising=False)
-    (folder / ".env").write_text('LITELLM_API_KEY=file\nLITELLM_MODEL="m"\n')
+    (folder / "tools.env").write_text('LITELLM_API_KEY=file\nMODEL_NAME="m"\n')
     env = coach_cli.load_env()
-    assert (env["LITELLM_API_KEY"], env["LITELLM_MODEL"]) == ("k", "m")
+    assert (env["LITELLM_API_KEY"], env["MODEL_NAME"]) == ("k", "m")
+
+
+def test_shell_reads_tools_env_also_on_reload(folder, monkeypatch):
+    shell_dir = folder / "agentic-shell"
+    shell_dir.mkdir()
+    (shell_dir / "shell.py").write_text(
+        "loaded = []\n"
+        "ENV_CONFIG = {}\n"
+        "def load_env_config(path='.env'): loaded.append(path)\n"
+        "def main(): load_env_config('a'); load_env_config('b')\n")
+    (folder / "agents.json").write_text("{}")
+    monkeypatch.setattr(coach_cli, "SHELL_DIR", shell_dir)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setenv("PATH", "x")
+    monkeypatch.delitem(sys.modules, "shell", raising=False)
+    coach_cli.shell_main([str(folder)])
+    assert sys.modules.pop("shell").loaded == [str(coach_cli.ENV_FILE)] * 2
+
+
+@pytest.mark.parametrize("settings", [
+    "LLM_PROVIDER=ollama\nLITELLM_BASE_URL=https://proxy\nMODEL_NAME=phi3\n", "",
+])
+def test_ollama_backend(folder, calls, monkeypatch, settings):
+    for key in ("LITELLM_BASE_URL", "LITELLM_API_KEY", "LITELLM_MODEL", "LLM_PROVIDER"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("OLLAMA_HOST", "0.0.0.0")
+    (folder / "tools.env").write_text(settings + "OLLAMA_PORT=9999\nMODEL_NAME=phi3\n")
+    (folder / "profile.json").write_text("{}")
+    coach_cli.main(["cover-letter"])
+    env = calls[0][1]
+    assert (env["LITELLM_BASE_URL"], env["LITELLM_MODEL"]) == ("http://localhost:9999", "phi3")
+
+
+def test_litellm_is_used_when_configured(folder, calls):
+    (folder / "profile.json").write_text("{}")
+    coach_cli.main(["cover-letter"])
+    assert calls[0][1]["LITELLM_BASE_URL"] == "http://127.0.0.1:1"
+
+
+@pytest.mark.parametrize("settings, litellm, ollama", [
+    ("", coach_cli.DEFAULT_MODEL, "llama3"),
+    ("MODEL_NAME=m\n", "m", "m"),
+    ("MODEL_NAME=m\nLITELLM_MODEL=a\nOLLAMA_MODEL=b\n", "m", "m"),
+])
+def test_model_name(folder, monkeypatch, settings, litellm, ollama):
+    monkeypatch.delenv("MODEL_NAME", raising=False)
+    monkeypatch.setenv("LITELLM_MODEL", "stray")
+    (folder / "tools.env").write_text(settings)
+    config = {}
+    coach_cli.shell_model_settings(config)
+    assert config == {"LITELLM_MODEL": litellm, "OLLAMA_MODEL": ollama}
+    assert coach_cli.load_env()["LITELLM_MODEL"] == litellm
