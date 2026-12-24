@@ -48,5 +48,6 @@ tools/agentic-shell/
 build/
 __pycache__/
 
-# Data directory
+# Data directories
 data/
+vendor/
