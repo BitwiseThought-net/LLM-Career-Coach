@@ -8,6 +8,8 @@ build-backend = "setuptools.build_meta"
 name = "llm-career-coach"
 version = "0.0.0"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 
 [project.scripts]
 career-coach = "coach_cli:main"

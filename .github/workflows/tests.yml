@@ -44,6 +44,17 @@ jobs:
           name: badges
           path: badges/
 
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # Uses the runner's own Node; the extension has no dependencies.
+      - run: node --test
+        working-directory: browser-extension
+
   # Separate job: only this one can write, and it installs and runs nothing.
   badges:
     needs: pytest
