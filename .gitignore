@@ -5,6 +5,7 @@
 node_modules/
 venv/
 .venv/
+.venv-profile-crypt/
 
 # Environment variables and secrets
 .env

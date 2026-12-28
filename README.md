@@ -858,7 +858,7 @@ profiles are read automatically. Without a key nothing is encrypted.
   another path, add it under `on.push.paths` in your workflow.
 - **When it is encrypted:** the `generate-profile` action writes it encrypted, and the
   `encrypt-profile` action in the quick start workflow encrypts a plain one in its pull request.
-- **Edit it yourself:** from a clone of this repository (needs `pip install -r requirements.txt`):
+- **Edit it yourself:** from a clone of this repository (the first run installs what it needs):
 
       tools/profile-crypt.sh decrypt profile.crypt profile.json
       tools/profile-crypt.sh encrypt profile.json profile.crypt --force
