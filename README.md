@@ -8,7 +8,7 @@
 [![Coverage](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/coverage-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 [![Tests Passing](https://raw.githubusercontent.com/BitwiseThought-net/LLM-Career-Coach/main/badges/tests-badge.svg)](https://github.com/BitwiseThought-net/LLM-Career-Coach/actions/workflows/tests.yml)
 <br>
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE.md)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/BitwiseThought-net/LLM-Career-Coach)](https://github.com/BitwiseThought-net/LLM-Career-Coach/releases)
 [![Sponsor on Ko-fi](https://img.shields.io/badge/sponsor-Ko--fi-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/bitwisethought)
 [![Buy Me a Coffee](https://img.shields.io/badge/sponsor-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/bitwisethought)
@@ -36,6 +36,7 @@ No subscriptions. No usage limits. No per-token costs.
 - [Customize your documents](#customize-your-documents)
 - [Actions and inputs](#actions-and-inputs)
 - [Run on your own computer](#run-on-your-own-computer)
+- [Browser extension](#browser-extension)
 - [Secrets and variables](#secrets-and-variables)
 - [Troubleshooting](#troubleshooting)
 - [Privacy](#privacy)
@@ -797,6 +798,12 @@ the start command the installer printed. Ordinary commands work as usual, and th
 - The shell shows a task's output when it finishes, which can take many minutes.
 - The agent may run only the `career-coach` command, which you can also run yourself.
 
+## Browser extension
+
+[`browser-extension/`](browser-extension/README.md) is a Chrome extension that fills job
+application forms from your `profile.json`, and can save new answers to your own repositories.
+It is installed by hand; the GitHub Actions do not use it.
+
 ## Secrets and variables
 
 Replace `CLIENT_USERNAME` with your GitHub username.
@@ -949,6 +956,10 @@ failed model output is printed to the log. It can contain anything in `profile.j
     pip install -r requirements-test.txt
     pytest --testmon-noselect
 
+The browser extension has its own tests (Node 20 or later):
+
+    cd browser-extension && node --test
+
 ### Dependencies
 
 The actions install the exact versions in `requirements.lock` and check their hashes. After
@@ -970,5 +981,7 @@ For each compatible release, add a new version tag and move `v1` to it:
 
 ## License
 
-[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE.md)
-(CC BY-NC-SA 4.0).
+[Apache License 2.0](LICENSE).
+
+The BitwiseThought logo and the icons derived from it are **not** covered by that license. All
+rights are reserved: see [NOTICE](NOTICE).

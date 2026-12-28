@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Profile Autofill</title>
+<link rel="stylesheet" href="../ui.css">
+<body class="popup">
+<p id="who" class="muted">Loading…</p>
+<div id="main" hidden>
+  <label>Resume variant <select id="variant"></select></label>
+  <label class="row"><input type="checkbox" id="attach" checked> Attach resume and cover letter PDFs</label>
+  <button id="fill" class="wide">Fill this page</button>
+  <div class="row"><button id="review" class="alt">Review typed answers</button><button id="undo" class="alt">Undo</button><button id="frames" class="alt" hidden>Allow embedded form</button></div>
+</div>
+<p id="status" role="status"></p>
+<div id="found" hidden>
+  <div id="items"></div>
+  <button id="keep" class="wide">Save ticked answers</button>
+</div>
+<details id="copyBox" hidden><summary>Copy a value by hand</summary><div id="copy"></div></details>
+
+<details open id="settings">
+  <summary>Settings</summary>
+  <label>Public repo with profile.json <input id="source" placeholder="you/you"></label>
+  <label>Private repo for private data (optional) <input id="privateSource" placeholder="you/job-data"></label>
+  <label>GitHub token (only needed to save to a repo) <input id="token" type="password" autocomplete="off"></label>
+  <button id="load">Load profile</button>
+  <p id="loadStatus" role="status"></p>
+
+  <h2>Where to save what you type</h2>
+  <table id="matrix"></table>
+  <p class="muted">Private data and the application log can’t go to the public repo. Public repo changes arrive as a pull request.</p>
+  <div class="row"><button id="export" class="alt">Export to file</button><button id="wipe" class="alt">Delete saved data on this device</button></div>
+
+  <details><summary>Answers that are not in profile.json</summary>
+    <div id="extras"></div>
+    <button id="saveExtras">Save answers</button>
+    <p id="extrasStatus" role="status"></p>
+  </details>
+</details>
+<script type="module" src="popup.js"></script>
