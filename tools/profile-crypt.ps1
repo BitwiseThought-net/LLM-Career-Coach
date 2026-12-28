@@ -16,10 +16,25 @@ param(
     [Parameter(Position = 1, Mandatory = $true)][string]$InputFile,
     [Parameter(Position = 2)][string]$OutputFile,
     [Alias('a')][string]$Algorithm,
-    [Alias('f')][switch]$Force
+    [Alias('f')][switch]$Force,
+    # Catches the spellings profile-crypt.sh uses: --force and --algorithm NAME.
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest
 )
 
 $ErrorActionPreference = 'Stop'
+
+# PowerShell reads "--force" as a plain value, possibly as the output file name.
+$extra = @(@($OutputFile) + @($Rest) | Where-Object { $_ })
+$OutputFile = $null
+for ($i = 0; $i -lt $extra.Count; $i++) {
+    if ($extra[$i] -eq '--force') { $Force = $true }
+    elseif ($extra[$i] -eq '--algorithm' -and $i + 1 -lt $extra.Count) { $Algorithm = $extra[++$i] }
+    elseif ($extra[$i] -notlike '-*' -and -not $OutputFile) { $OutputFile = $extra[$i] }
+    else {
+        [Console]::Error.WriteLine("Error: unexpected argument '$($extra[$i])'")
+        exit 2
+    }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $venv = Join-Path $root '.venv-profile-crypt'
 $onWindows = $env:OS -eq 'Windows_NT'
