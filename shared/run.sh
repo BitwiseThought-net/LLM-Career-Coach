@@ -23,11 +23,10 @@ esac
 for name in LITELLM_MODEL LITELLM_MAX_TOKENS OLLAMA_NUM_CTX LITELLM_TIMEOUT \
             LITELLM_KEEP_ALIVE VARIANTS OUTPUT_FOLDER KNOWLEDGE_BASE \
             KNOWLEDGE_BASE_URL_TOKEN README_OUTPUT EMAIL_TAG_ADDRESS \
-            RESUME_NAMING_TEMPLATE COVERLETTER_NAMING_TEMPLATE; do
+            RESUME_NAMING_TEMPLATE COVERLETTER_NAMING_TEMPLATE \
+            PROFILE_ENCRYPT PROFILE_ENCRYPT_ALGORITHM PROFILE_ENCRYPT_KEY KNOWLEDGE_BASE_DRAFT; do
   [ -n "${!name:-}" ] || unset "$name"
 done
-# generator.py defaults to data/profile.json; the actions document profile.json.
-export KNOWLEDGE_BASE="${KNOWLEDGE_BASE:-profile.json}"
 # Committing is the calling workflow's job, so never push from inside an action.
 unset OUTPUT_REPO
 
@@ -64,6 +63,15 @@ case "$CC_TARGET" in
 esac
 
 venv="${CC_VENV:?CC_VENV must be set by the action (see shared/install.sh)}"
+
+# generator.py defaults to data/profile.json; the actions look in the repository root.
+KNOWLEDGE_BASE="$("$venv/bin/python" "$ACTION_ROOT/profile_crypt.py" resolve "${KNOWLEDGE_BASE:-}")"
+export KNOWLEDGE_BASE
+# An updated profile goes back over the same file, or to profile.data for a URL.
+case "$KNOWLEDGE_BASE" in
+  http://*|https://*) export KNOWLEDGE_BASE_DRAFT="${KNOWLEDGE_BASE_DRAFT:-profile.data}" ;;
+  *) export KNOWLEDGE_BASE_DRAFT="${KNOWLEDGE_BASE_DRAFT:-$KNOWLEDGE_BASE}" ;;
+esac
 
 # Fail fast, with the real cause, if the LLM proxy cannot be used.
 if [ "${CC_PREFLIGHT:-true}" != "false" ]; then

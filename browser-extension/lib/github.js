@@ -1,8 +1,7 @@
 // Writes to GitHub with the user's fine-grained token.
 import { mergeAnswers } from './answers.js';
-import { privateDocument, profileAdditions } from './document.js';
+import { readEnvelope, decrypt, encrypt } from './crypto.js';
 const API = 'https://api.github.com';
-const DATA_FILE = 'private_profile.json';
 
 async function call(token, path, { method = 'GET', body, ok404 = false } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -35,42 +34,6 @@ export async function requirePrivate(token, repo) {
   if (!token) throw new Error('Add a GitHub token in Settings.');
   const info = await call(token, repoPath(repo));
   if (info.private !== true) throw new Error(`${repo.owner}/${repo.repo} is not private, so nothing was written to it.`);
-}
-
-/** Writes `build(oldData)` to a JSON file, retrying once if it changed underneath us. */
-async function updateJson(token, repo, path, build, retry = true) {
-  const file = await readFile(token, repo, path);
-  const next = JSON.stringify(build(file && JSON.parse(file.text)), null, 2) + '\n';
-  if (next === file?.text) return;
-  try {
-    await call(token, `${repoPath(repo)}/contents/${path}`, {
-      method: 'PUT', body: { message: `Update ${path}`, sha: file?.sha, content: toBase64(next) }
-    });
-  } catch (e) {
-    if (retry && e.status === 409) return updateJson(token, repo, path, build, false);
-    throw e;
-  }
-}
-
-export async function readPrivate(token, repo) {
-  await requirePrivate(token, repo);
-  const file = await readFile(token, repo, DATA_FILE);
-  return { data: file ? JSON.parse(file.text) : { answers: {} } };
-}
-
-export async function savePrivate(token, repo, items, application) {
-  await requirePrivate(token, repo);
-  if (items.length) {
-    let document;
-    await updateJson(token, repo, DATA_FILE, old => (document = privateDocument(old, items)));
-    await updateJson(token, repo, 'profile_additions.json', () => profileAdditions(document.answers, document.meta.last_updated));
-  }
-  // Kept apart so that the log never crowds an LLM's context.
-  if (application) await updateJson(token, repo, 'application_log.json', old => ({
-    meta: { purpose: 'PRIVATE history of submitted form fields. Reference only: do not merge into profile.json.' },
-    applications: [...(old?.applications || []), application].slice(-500)
-  }));
-  return items.length;
 }
 
 /** Position just past the JSON value that starts at i. */
@@ -107,8 +70,9 @@ export function setTopLevel(text, key, value) {
   return `${head}${head.endsWith('{') ? '' : ','}\n  ${JSON.stringify(key)}: ${body}\n${text.slice(close)}`;
 }
 
-/** Adds answers to profile.json on a branch and opens (or reuses) a pull request. Never writes to the default branch. */
-export async function proposePublic(token, src, items) {
+/** Adds answers to the profile on a branch and opens (or reuses) a pull request. Never writes to the default branch. An encrypted
+ * file stays encrypted. A plain one never receives answers marked private. */
+export async function proposeUpdate(token, src, items, { key, algorithm } = {}) {
   if (!token) throw new Error('Add a GitHub token in Settings.');
   const root = repoPath(src);
   const base = (await call(token, root)).default_branch;
@@ -117,29 +81,35 @@ export async function proposePublic(token, src, items) {
   const branch = existing?.head.ref || `autofill/profile-data-${Date.now()}`;
   const file = await readFile(token, src, src.path, existing ? branch : base);
   if (!file) throw new Error(`${src.path} was not found.`);
-  const section = JSON.parse(file.text).application_answers || {
+  const envelope = readEnvelope(file.text);
+  const plain = envelope ? await decrypt(file.text, key) : file.text;
+  const allowed = envelope ? items : items.filter(i => i.category !== 'private');
+  const withheld = items.length - allowed.length;
+  const section = JSON.parse(plain).application_answers || {
     _note: 'Answers saved from job application forms by the autofill extension. Not used to generate resumes.'
   };
-  const { merged, added } = mergeAnswers(section.answers, items);
-  if (!added) return { added: 0, url: existing?.html_url };
+  const { merged, added } = mergeAnswers(section.answers, allowed);
+  if (!added) return { added: 0, withheld, url: existing?.html_url };
 
   if (!existing) {
     const head = await call(token, `${root}/git/ref/heads/${base}`);
     await call(token, `${root}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: head.object.sha } });
   }
-  const text = setTopLevel(file.text, 'application_answers', { ...section, answers: merged });
+  let text = setTopLevel(plain, 'application_answers', { ...section, answers: merged });
+  if (envelope) text = await encrypt(text, key, algorithm || envelope.algorithm);
   await call(token, `${root}/contents/${filePath(src.path)}`, {
-    method: 'PUT', body: { message: 'Add job application answers to profile.json', branch, sha: file.sha, content: toBase64(text) }
+    method: 'PUT', body: { message: 'Add job application answers to the profile', branch, sha: file.sha, content: toBase64(text) }
   });
-  if (existing) return { added, url: existing.html_url };
+  if (existing) return { added, withheld, url: existing.html_url };
   try {
     const pr = await call(token, `${root}/pulls`, {
-      method: 'POST', body: { title: 'Add job application answers to profile.json', head: branch, base, body: 'Review every value: this repository is public.' }
+      method: 'POST', body: { title: 'Add job application answers to the profile', head: branch, base,
+        body: envelope ? `The file is encrypted. To review it: tools/profile-crypt.sh decrypt ${src.path}` : 'Review every value: this repository is public.' }
     });
-    return { added, url: pr.html_url };
+    return { added, withheld, url: pr.html_url };
   } catch (e) {
     if (e.status !== 422) throw e; // a workflow may have opened the pull request first
     const [pr] = await call(token, `${root}/pulls?state=open&head=${src.owner}:${branch}`);
-    return { added, url: pr?.html_url };
+    return { added, withheld, url: pr?.html_url };
   }
 }

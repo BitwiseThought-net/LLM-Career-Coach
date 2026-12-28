@@ -31,6 +31,10 @@ jobs:
       - uses: BitwiseThought-net/LLM-Career-Coach/analyze-job-fit@v1
         id: results
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL }}

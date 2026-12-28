@@ -1,13 +1,13 @@
 # Profile Autofill for Job Applications
 
-A Chrome extension that fills job application forms from the `profile.json` in a public GitHub
+A Chrome extension that fills job application forms from the profile in a public GitHub
 repository (the layout used by [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach)).
 
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
-3. Left-click the extension icon. Under **Settings**, enter your public repo, optionally a private
-   repo and token, then click **Load profile**.
+3. Left-click the extension icon. Under **Settings**, enter your repo (and, if your profile is
+   encrypted, the key), then click **Load profile**.
 
 ## Use
 Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) and press
@@ -21,37 +21,29 @@ Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) 
   They are generic documents; check they suit the job.
 - Profile data is cached. Press **Load profile** again after your repo changes.
 
+## The profile file
+The extension reads **Profile file** from Settings, or else `profile.data`, `profile.crypt` or
+`profile.json`. Encrypted files use the format of `profile_crypt.py`; enter the same key as your
+`PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector sets it for what the
+extension writes.
+
 ## Saving what you type
-Press **Fill this page** (on each step of a multi-step form), type the rest, then **Review typed
-answers** before you submit. Tick what to keep and press **Save ticked answers**.
+Press **Fill this page**, type the rest, then **Review typed answers** before you submit. Tick
+what to keep and press **Save ticked answers**. What happens then depends on Settings:
 
-| Data type | This device | Private repo | Public repo |
-|---|---|---|---|
-| Public profile data | on | off | off |
-| Private data | on | off | never |
-| Other screening answers | on | off | off |
-| All job-entered data (log) | off | off | never |
+- **Remember them on this device** (on by default).
+- **Update the profile file with a pull request** (off by default). Answers go in an
+  `application_answers` section that the generator never sends to a model. Nothing is committed to
+  the default branch. An encrypted file stays encrypted. **A plain file is public, so salary,
+  address, contact details, work authorization and similar answers are left out of it.**
+- **Download the new data** (nothing by default): application data (every field you typed on the
+  page), profile data (the ticked answers, shaped like `profile.json`), or both. Downloads are
+  `.crypt` files when a key is set, else `.json`.
 
-- **Private repo:** the extension refuses to write if GitHub does not report the repo as private.
-  It keeps three files:
-  - `private_profile.json`: every saved answer, each marked `public_merge`: `yes`, `ask` or `never`.
-  - `profile_additions.json`: only the `yes` answers, in `profile.json`'s shape with merge rules.
-  - `application_log.json`: the optional log of every field.
-- **Public repo:** never committed to the default branch. Answers go in an `application_answers`
-  section of `profile.json` through a pull request; the rest of the file is untouched. Existing
-  entries are not overwritten.
-- **Token:** a fine-grained token limited to these repos, with **Contents** read/write (both) and
-  **Pull requests** read/write (public repo). It is stored unencrypted in this browser profile.
-- One-off answers (cover letter, "why this company?") start unticked and are not reused.
-- Passwords, government IDs, date of birth, demographic questions, checkboxes and references are
-  never captured. Custom dropdowns are usually not captured.
-- "Save to device" turned off stops new saves; use **Delete saved data on this device** to remove
-  old ones. Your settings, token, cached profile and typed Settings answers are still kept locally.
-
-## Merging into profile.json
-Give `profile_additions.json` (not the private file) to LLM-Career-Coach or any LLM. With the coach,
-**copy** it into the `DATA` folder and run `--generate profile`: it writes a draft for you to review.
-The coach deletes source files from `DATA` after using them, so do not put your only copy there.
+The token is a fine-grained token limited to your profile repository, with **Contents** and
+**Pull requests** read/write. The token, the key and the decrypted profile are stored unencrypted in
+your browser profile, so use this only on a computer you trust. Passwords, government IDs, date of
+birth, demographic questions, checkboxes and references are never captured.
 
 ## What needs your hand
 - Custom dropdowns and type-ahead boxes (common on Workday, Ashby, new Greenhouse forms).
@@ -62,7 +54,7 @@ The coach deletes source files from `DATA` after using them, so do not put your 
 
 ## Permissions
 `activeTab` and `scripting` (act on the current tab only when you click), `storage`, and access to
-`raw.githubusercontent.com` and `api.github.com` to read and, if you choose, write your repos. No analytics, no server.
+`raw.githubusercontent.com` and `api.github.com` to read and, if you choose, propose changes to your repo. No analytics, no server.
 
 ## Tests
 From this folder: `node --test`

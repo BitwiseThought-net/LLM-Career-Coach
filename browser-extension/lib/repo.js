@@ -1,5 +1,8 @@
 // Locating and downloading files from a public GitHub repository.
+import { readEnvelope, decrypt } from './crypto.js';
+
 const RAW = 'https://raw.githubusercontent.com';
+const DEFAULT_PATHS = ['profile.data', 'profile.crypt', 'profile.json'];
 
 /** Accepts "owner/repo", a repo URL, a blob URL or a raw URL. */
 export function parseSource(input) {
@@ -10,7 +13,7 @@ export function parseSource(input) {
   try { u = new URL(s); } catch { throw new Error('That is not a valid URL.'); }
   if (u.protocol !== 'https:') throw new Error('The URL must start with https://');
   const p = u.pathname.split('/').filter(Boolean);
-  let owner, repo, ref = 'HEAD', path = 'profile.json';
+  let owner, repo, ref = 'HEAD', path = '';
   if (u.hostname === 'github.com' && p.length >= 2) {
     [owner, repo] = p;
     if (p[2] === 'blob' && p.length >= 5) { ref = p[3]; path = p.slice(4).join('/'); }
@@ -29,15 +32,25 @@ export function parseSource(input) {
 export const rawUrl = ({ owner, repo, ref }, path) =>
   `${RAW}/${owner}/${repo}/${ref}/${path.split('/').map(s => encodeURIComponent(decodeURIComponent(s))).join('/')}`;
 
-export async function fetchProfile(src) {
-  const res = await fetch(rawUrl(src, src.path), { cache: 'no-store' });
-  if (!res.ok) throw new Error(res.status === 404
-    ? `${src.path} was not found. Is the repository public?`
-    : `GitHub returned ${res.status}.`);
-  let data;
-  try { data = await res.json(); } catch { throw new Error(`${src.path} is not valid JSON.`); }
-  if (!data?.personal_info?.full_name) throw new Error('The file has no personal_info.full_name.');
-  return data;
+/**
+ * Downloads and, if needed, decrypts the profile. `path` (from Settings or the URL)
+ * is relative to the repository root; blank tries the default names.
+ */
+export async function fetchProfile(src, { path, key } = {}) {
+  const wanted = (path || src.path || '').trim().replace(/^\/+/, '');
+  for (const candidate of wanted ? [wanted] : DEFAULT_PATHS) {
+    const res = await fetch(rawUrl(src, candidate), { cache: 'no-store' });
+    if (res.status === 404) continue;
+    if (!res.ok) throw new Error(`GitHub returned ${res.status}.`);
+    let text = await res.text();
+    const envelope = readEnvelope(text);
+    if (envelope) text = await decrypt(text, key);
+    let data;
+    try { data = JSON.parse(text); } catch { throw new Error(`${candidate} is not valid JSON.`); }
+    if (!data?.personal_info?.full_name) throw new Error('The file has no personal_info.full_name.');
+    return { profile: data, path: candidate, algorithm: envelope?.algorithm || null };
+  }
+  throw new Error(`${wanted || DEFAULT_PATHS.join(', ')} not found. Is the repository public?`);
 }
 
 /** Lists the repo's generated/ files (resumes and cover letters). Optional: returns [] on failure. */

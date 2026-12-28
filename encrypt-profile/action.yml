@@ -1,0 +1,65 @@
+name: "Career Coach: encrypt profile"
+description: "Encrypt the profile file where it is, when a key is set. Calls no model."
+author: BitwiseThought-net
+
+inputs:
+  knowledge-base:
+    description: "Path of the profile in your repository. Blank: profile.data, profile.crypt or profile.json."
+    required: false
+    default: ""
+  profile-encrypt:
+    description: "'false' turns encryption off."
+    required: false
+    default: "true"
+  profile-encrypt-algorithm:
+    description: "AES-256-GCM, AES-128-GCM or AES-256-CBC-HMAC-SHA256."
+    required: false
+    default: "AES-256-GCM"
+  profile-encrypt-key:
+    description: "Encryption key, at least 16 characters (pass a secret). Blank: nothing is encrypted."
+    required: false
+    default: ""
+  working-directory:
+    description: "Directory holding your files."
+    required: false
+    default: "."
+  python-version:
+    description: "Python used to run the encryption."
+    required: false
+    default: "3.12"
+
+outputs:
+  path:
+    description: "The file that was encrypted; blank if nothing changed."
+    value: ${{ steps.run.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
+    - name: Install dependencies
+      id: deps
+      shell: bash
+      env:
+        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: bash "$GITHUB_ACTION_PATH/../shared/install.sh"
+
+    - name: Encrypt the profile
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CC_VENV: ${{ steps.deps.outputs.venv }}
+        KNOWLEDGE_BASE: ${{ inputs.knowledge-base }}
+        PROFILE_ENCRYPT: ${{ inputs.profile-encrypt }}
+        PROFILE_ENCRYPT_ALGORITHM: ${{ inputs.profile-encrypt-algorithm }}
+        PROFILE_ENCRYPT_KEY: ${{ inputs.profile-encrypt-key }}
+      run: |
+        changed=$("$CC_VENV/bin/python" "$GITHUB_ACTION_PATH/../profile_crypt.py" encrypt-in-place "$KNOWLEDGE_BASE")
+        echo "path=$changed" >> "$GITHUB_OUTPUT"

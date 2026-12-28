@@ -19,18 +19,27 @@
 
 <details open id="settings">
   <summary>Settings</summary>
-  <label>Public repo with profile.json <input id="source" placeholder="you/you"></label>
-  <label>Private repo for private data (optional) <input id="privateSource" placeholder="you/job-data"></label>
-  <label>GitHub token (only needed to save to a repo) <input id="token" type="password" autocomplete="off"></label>
+  <label>Public repo with your profile <input id="source" placeholder="you/you"></label>
+  <label>Profile file, from the repo root <input id="profilePath" placeholder="profile.data, profile.crypt or profile.json"></label>
+  <label>Encryption algorithm <select id="algorithm"></select></label>
+  <label>Encryption key <input id="key" type="password" autocomplete="off"></label>
+  <label class="row"><input type="checkbox" id="updatePr"> Update the profile file with a pull request</label>
+  <label>GitHub token (only needed for pull requests) <input id="token" type="password" autocomplete="off"></label>
   <button id="load">Load profile</button>
   <p id="loadStatus" role="status"></p>
 
-  <h2>Where to save what you type</h2>
-  <table id="matrix"></table>
-  <p class="muted">Private data and the application log can’t go to the public repo. Public repo changes arrive as a pull request.</p>
-  <div class="row"><button id="export" class="alt">Export to file</button><button id="wipe" class="alt">Delete saved data on this device</button></div>
+  <h2>When you save typed answers</h2>
+  <label class="row"><input type="checkbox" id="remember"> Remember them on this device</label>
+  <label>Download the new data <select id="download">
+    <option value="none">Nothing</option>
+    <option value="application">Application data</option>
+    <option value="profile">Profile data</option>
+    <option value="both">Both</option>
+  </select></label>
+  <p class="muted">Downloads are encrypted when a key is set.</p>
+  <button id="wipe" class="alt">Delete saved data on this device</button>
 
-  <details><summary>Answers that are not in profile.json</summary>
+  <details><summary>Answers that are not in your profile</summary>
     <div id="extras"></div>
     <button id="saveExtras">Save answers</button>
     <p id="extrasStatus" role="status"></p>

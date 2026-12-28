@@ -14,9 +14,6 @@ button:disabled { opacity: .5; }
 .muted { opacity: .7; }
 h2 { font-size: 14px; margin: 14px 0 6px; }
 summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
-table { border-collapse: collapse; width: 100%; font-size: 12px; }
-th, td { border-bottom: 1px solid #8885; padding: 4px; text-align: left; }
-.center { text-align: center; }
 .item { border-bottom: 1px solid #8885; padding: 6px 0; }
 .item label { margin: 0; }
 .value { white-space: pre-wrap; max-height: 4.5em; overflow: auto; margin: 2px 0 4px; }
