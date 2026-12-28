@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Profile Autofill for Job Applications",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Fill job application forms from the profile.json in a public GitHub repo. Never submits for you.",
   "permissions": [
     "activeTab",

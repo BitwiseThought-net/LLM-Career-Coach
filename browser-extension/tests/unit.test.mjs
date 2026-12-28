@@ -34,7 +34,7 @@ test('long free-text questions are not mistaken for simple fields', () => {
 });
 
 test('source URLs', () => {
-  const want = { owner: 'djdole', repo: 'djdole', ref: 'HEAD', path: 'profile.json' };
+  const want = { owner: 'djdole', repo: 'djdole', ref: 'HEAD', path: '' };
   assert.deepEqual(parseSource('djdole/djdole'), want);
   assert.deepEqual(parseSource('https://github.com/djdole/djdole'), want);
   assert.equal(parseSource('https://github.com/a/b/blob/main/x/profile.json').path, 'x/profile.json');
@@ -52,9 +52,13 @@ test('documents and values', () => {
     ['Ann', 'B', 'Cee', '1', 'X']);
 });
 
-import { sortItem, findNew, mergeAnswers, applyAnswers, allowed, defaultSaveOptions } from '../lib/answers.js';
-import { setTopLevel, savePrivate, proposePublic } from '../lib/github.js';
+import { sortItem, findNew, mergeAnswers, applyAnswers } from '../lib/answers.js';
+import { setTopLevel, proposeUpdate } from '../lib/github.js';
+import { fetchProfile } from '../lib/repo.js';
+import { ALGORITHMS, encrypt, decrypt } from '../lib/crypto.js';
+import { isoMonth, profileAdditions } from '../lib/document.js';
 
+const KEY = 'correct horse battery staple';
 test('answers are sorted, compared and merged', () => {
   assert.equal(sortItem({ key: 'salary', question: 'Salary', value: '1' }).category, 'private');
   assert.equal(sortItem({ key: null, question: 'Do you hold a security clearance?', value: 'No' }).category, 'private');
@@ -67,9 +71,6 @@ test('answers are sorted, compared and merged', () => {
   const { merged } = mergeAnswers({}, found);
   assert.equal(mergeAnswers(merged, [{ ...found[0], value: 'M' }]).added, 0, 'no overwrite by default');
   assert.equal(applyAnswers(values, merged).answers['q:t-shirt size'], 'L');
-  assert.equal(allowed('private', 'publicRepo'), false);
-  assert.equal(allowed('applications', 'publicRepo'), false);
-  assert.equal(defaultSaveOptions().applications.device, false);
 });
 
 test('only one top-level section of profile.json changes', () => {
@@ -83,13 +84,13 @@ test('only one top-level section of profile.json changes', () => {
 });
 
 /** Stand-in for api.github.com that records every write. */
-function fakeGitHub({ isPrivate, files }) {
+function fakeGitHub(files) {
   const writes = [];
   globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
     const path = url.replace('https://api.github.com/repos/o/r', '');
     const ok = data => ({ ok: true, status: 200, json: async () => data });
     if (method !== 'GET') { writes.push({ method, path, body: JSON.parse(body) }); return ok({ html_url: 'PR' }); }
-    if (path === '') return ok({ private: isPrivate, default_branch: 'main' });
+    if (path === '') return ok({ default_branch: 'main' });
     if (path.startsWith('/pulls')) return ok([]);
     if (path.startsWith('/git/ref/')) return ok({ object: { sha: 'abc' } });
     const name = path.match(/^\/contents\/([^?]+)/)?.[1];
@@ -98,45 +99,48 @@ function fakeGitHub({ isPrivate, files }) {
   };
   return writes;
 }
-const item = sortItem({ key: 'linkedin', question: 'LinkedIn', value: 'https://x.test/é' });
+const items = [sortItem({ key: 'linkedin', question: 'LinkedIn', value: 'https://x.test/é' }),
+  sortItem({ key: 'salary', question: 'Salary', value: '999999' })];
+const written = writes => Buffer.from(writes[1].body.content, 'base64').toString();
 
-test('refuses to write private data to a public repo', async () => {
-  const writes = fakeGitHub({ isPrivate: false, files: {} });
-  await assert.rejects(savePrivate('t', { owner: 'o', repo: 'r' }, [item]), /not private/);
-  assert.equal(writes.length, 0);
+test('encryption round trip in every algorithm', async () => {
+  for (const algorithm of ALGORITHMS) {
+    const sealed = await encrypt('{"a":"é"}', KEY, algorithm);
+    assert.equal(await decrypt(sealed, KEY), '{"a":"é"}');
+    await assert.rejects(decrypt(sealed, `${KEY}x`), /wrong key/);
+  }
 });
 
-test('private repo gets the data file', async () => {
-  const writes = fakeGitHub({ isPrivate: true, files: {} });
-  assert.equal(await savePrivate('t', { owner: 'o', repo: 'r' }, [item]), 1);
-  assert.deepEqual(writes.map(w => w.path), ['/contents/private_profile.json', '/contents/profile_additions.json']);
-  const saved = JSON.parse(Buffer.from(writes[0].body.content, 'base64').toString());
-  assert.equal(saved.answers.linkedin.value, item.value);
-});
-
-test('public repo changes go to a branch and a pull request', async () => {
-  const writes = fakeGitHub({ isPrivate: false, files: { 'profile.json': '{\n  "personal_info": {}\n}' } });
-  const res = await proposePublic('t', { owner: 'o', repo: 'r', path: 'profile.json' }, [item]);
-  assert.equal(res.url, 'PR');
+test('a plain public file never receives private answers', async () => {
+  const writes = fakeGitHub({ 'profile.json': '{\n  "personal_info": {}\n}' });
+  const res = await proposeUpdate('t', { owner: 'o', repo: 'r', path: 'profile.json' }, items);
+  assert.deepEqual([res.url, res.added, res.withheld], ['PR', 1, 1]);
   assert.deepEqual(writes.map(w => `${w.method} ${w.path}`), ['POST /git/refs', 'PUT /contents/profile.json', 'POST /pulls']);
-  assert.match(writes[1].body.branch, /^autofill\//);
+  assert.doesNotMatch(written(writes), /999999/);
 });
 
-import { isoMonth, privateDocument, profileAdditions } from '../lib/document.js';
+test('an encrypted file stays encrypted and takes every answer', async () => {
+  const writes = fakeGitHub({ 'profile.data': await encrypt('{\n  "personal_info": {}\n}', KEY) });
+  const res = await proposeUpdate('t', { owner: 'o', repo: 'r', path: 'profile.data' }, items, { key: KEY });
+  assert.deepEqual([res.added, res.withheld], [2, 0]);
+  assert.doesNotMatch(written(writes), /999999/);
+  assert.equal(JSON.parse(await decrypt(written(writes), KEY)).application_answers.answers.salary.value, '999999');
+});
 
-test('private file is profile-shaped and the additions file leaks nothing private', () => {
+test('the profile is found by name and decrypted', async () => {
+  const sealed = await encrypt('{"personal_info":{"full_name":"A B"}}', KEY);
+  globalThis.fetch = async url => url.endsWith('profile.crypt')
+    ? { ok: true, status: 200, text: async () => sealed } : { ok: false, status: 404 };
+  const src = { owner: 'o', repo: 'r', ref: 'HEAD', path: '' };
+  assert.equal((await fetchProfile(src, { key: KEY })).path, 'profile.crypt');
+  await assert.rejects(fetchProfile(src, {}), /encrypted/);
+});
+
+test('new data is laid out like profile.json', () => {
   assert.deepEqual(['03/2024', 'March 2024', '2004', 'Present'].map(isoMonth), ['2024-03', '2024-03', '2004', 'Present']);
-  const context = { job_company: 'Acme', job_title: 'Dev', job_start: '01/2020' };
-  const doc = privateDocument({ mine: 1 }, [
-    sortItem({ key: 'job_company', question: 'Company', value: 'Acme', context }),
-    sortItem({ key: 'job_title', question: 'Title', value: 'Dev', context }),
-    sortItem({ key: 'salary', question: 'Salary', value: '999999' }),
-    sortItem({ key: 'linkedin', question: 'LinkedIn', value: 'L' }),
-    sortItem({ key: null, question: 'T-shirt', value: 'XL' })], '2026-12-27');
-  assert.equal(doc.mine, 1);
-  assert.equal(doc.application_preferences.salary, '999999');
-  const add = profileAdditions(doc.answers, '2026-12-27');
-  assert.deepEqual(add.work_experience, [{ company: 'Acme', title_by_variant: { GENERIC: 'Dev' }, start_date: '2020-01' }]);
-  assert.equal(add.personal_info.LinkedIn, 'L');
-  assert.doesNotMatch(JSON.stringify(add), /999999|XL/);
+  const context = { job_company: 'Acme', job_start: '01/2020' };
+  const add = profileAdditions([sortItem({ key: 'job_company', question: 'Company', value: 'Acme', context }), ...items], '2026-12-28');
+  assert.deepEqual(add.work_experience, [{ company: 'Acme', start_date: '2020-01' }]);
+  assert.equal(add.personal_info.LinkedIn, 'https://x.test/é');
+  assert.equal(add.application_answers.answers.salary.value, '999999');
 });

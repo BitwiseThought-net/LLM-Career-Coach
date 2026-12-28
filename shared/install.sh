@@ -14,7 +14,7 @@ if [ ! -f "$venv/.ready" ]; then
   "${CC_PYTHON:-python3}" -m venv "$venv"
   # Only exact, hash-checked wheels, so no package build script runs. The
   # variables are removed in case the calling job sets them for every step.
-  env -u LITELLM_API_KEY -u LITELLM_BASE_URL -u KNOWLEDGE_BASE_URL_TOKEN \
+  env -u LITELLM_API_KEY -u LITELLM_BASE_URL -u KNOWLEDGE_BASE_URL_TOKEN -u PROFILE_ENCRYPT_KEY \
     "$venv/bin/pip" install --quiet --disable-pip-version-check \
       --require-hashes --only-binary=:all: -r "$lock"
   touch "$venv/.ready"

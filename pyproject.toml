@@ -16,4 +16,4 @@ career-coach = "coach_cli:main"
 career-coach-shell = "coach_cli:shell_main"
 
 [tool.setuptools]
-py-modules = ["coach_cli"]
+py-modules = ["coach_cli", "profile_crypt"]

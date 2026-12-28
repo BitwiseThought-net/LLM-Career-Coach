@@ -17,11 +17,12 @@ import tempfile
 import urllib.parse
 from pathlib import Path
 
+import profile_crypt
+
 ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT / "tools" / ".env"
 SHELL_DIR = ROOT / "tools" / "agentic-shell"
 DEFAULT_MODEL = "qwen3.8:latest"  # generator.py's own default
-PROFILE = "profile.json"
 DRAFT = "profile.draft.json"
 DATA = "data"
 REPORT = Path("generated") / "job-fit-analysis.md"
@@ -91,9 +92,15 @@ def run_generator(args, env, capture=False):
     return result.stdout
 
 
-def require_profile():
-    if not Path(PROFILE).is_file():
-        fail(f"No {PROFILE} in {Path.cwd()}. Run 'profile' first, or copy your own file there.")
+def profile_path(env):
+    return profile_crypt.resolve_profile_path(env.get("PROFILE_PATH"))
+
+
+def require_profile(env):
+    path = profile_path(env)
+    if not Path(path).is_file():
+        fail(f"No {path} in {Path.cwd()}. Run 'profile' first, or copy your own file there.")
+    return path
 
 
 def job_argument(job):
@@ -130,10 +137,10 @@ def build_profile(env):
         for source in sources:
             shutil.copy2(source, copies)
         run_generator(["--generate", "profile"],
-                      {**env, "DATA": copies, "KNOWLEDGE_BASE": PROFILE, "KNOWLEDGE_BASE_DRAFT": DRAFT})
+                      {**env, "DATA": copies, "KNOWLEDGE_BASE": profile_path(env), "KNOWLEDGE_BASE_DRAFT": DRAFT})
     if not draft.is_file():
         fail("No draft was written. See the messages above.")
-    print(f"Wrote {DRAFT}. Check it carefully, then rename it to {PROFILE}. Your documents were kept.")
+    print(f"Wrote {DRAFT}. Check it carefully, then rename it to {profile_path(env)}. Your documents were kept.")
 
 
 def main(argv=None):
@@ -156,7 +163,7 @@ def main(argv=None):
     if args.command == "status":
         documents = [p.name for p in Path(DATA).glob("*") if p.suffix.lower() in SOURCE_SUFFIXES]
         print(f"Folder: {Path.cwd()}")
-        for name in (PROFILE, DRAFT):
+        for name in (profile_path(env), DRAFT):
             print(f"{name}: {'present' if Path(name).is_file() else 'missing'}")
         print(f"Documents in {DATA}/: {', '.join(sorted(documents)) or 'none'}")
         return
@@ -166,8 +173,7 @@ def main(argv=None):
     if args.command == "profile":
         build_profile(env)
         return
-    require_profile()
-    env["KNOWLEDGE_BASE"] = PROFILE
+    env["KNOWLEDGE_BASE"] = require_profile(env)
     if args.command == "analyze":
         job = job_argument(args.job)
         env["ANALYSIS_PROMPT_TEMPLATE"] = template("ANALYSIS_PROMPT.template.txt")

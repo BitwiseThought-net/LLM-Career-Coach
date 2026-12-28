@@ -30,11 +30,23 @@ inputs:
     required: false
     default: "30m"
   knowledge-base:
-    description: "Path or http(s) URL of profile.json."
+    description: "Path in your repository, or http(s) URL, of the profile. Blank: profile.data, profile.crypt or profile.json."
     required: false
-    default: "profile.json"
+    default: ""
   knowledge-base-token:
     description: "Token for a private knowledge-base URL."
+    required: false
+    default: ""
+  profile-encrypt:
+    description: "Encrypt the profile data that is written. Needs profile-encrypt-key; 'false' turns it off."
+    required: false
+    default: "true"
+  profile-encrypt-algorithm:
+    description: "AES-256-GCM, AES-128-GCM or AES-256-CBC-HMAC-SHA256."
+    required: false
+    default: "AES-256-GCM"
+  profile-encrypt-key:
+    description: "Encryption key, at least 16 characters (pass a secret). Also decrypts an encrypted profile."
     required: false
     default: ""
   preflight:
@@ -46,9 +58,9 @@ inputs:
     required: false
     default: "data"
   draft-output:
-    description: "Where to write the updated profile."
+    description: "Where to write the updated profile. Blank: over the knowledge-base file."
     required: false
-    default: "profile.json"
+    default: ""
   working-directory:
     description: "Directory holding your files."
     required: false
@@ -91,6 +103,9 @@ runs:
         LITELLM_KEEP_ALIVE: ${{ inputs.litellm-keep-alive }}
         KNOWLEDGE_BASE: ${{ inputs.knowledge-base }}
         KNOWLEDGE_BASE_URL_TOKEN: ${{ inputs.knowledge-base-token }}
+        PROFILE_ENCRYPT: ${{ inputs.profile-encrypt }}
+        PROFILE_ENCRYPT_ALGORITHM: ${{ inputs.profile-encrypt-algorithm }}
+        PROFILE_ENCRYPT_KEY: ${{ inputs.profile-encrypt-key }}
         CC_PREFLIGHT: ${{ inputs.preflight }}
         DATA: ${{ inputs.data-folder }}
         KNOWLEDGE_BASE_DRAFT: ${{ inputs.draft-output }}

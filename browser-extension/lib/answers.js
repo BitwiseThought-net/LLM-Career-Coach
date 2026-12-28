@@ -1,18 +1,5 @@
 // Sorting, comparing and merging answers typed into application forms. Pure functions.
-export const CATEGORIES = [
-  ['profile', 'Public profile data', 'links, names, skills, work and school entries'],
-  ['private', 'Private data', 'address, contact details, salary, work authorization'],
-  ['other', 'Other screening answers', 'any other question the form asked'],
-  ['applications', 'All job-entered data', 'a log of every field, per application']
-];
-export const DESTINATIONS = [['device', 'This device'], ['privateRepo', 'Private repo'], ['publicRepo', 'Public repo']];
-
-/** Private data and the application log can never be written to the public repo. */
-export const allowed = (category, dest) => dest !== 'publicRepo' || category === 'profile' || category === 'other';
-
-export const defaultSaveOptions = () => Object.fromEntries(CATEGORIES.map(([c]) =>
-  [c, { device: c !== 'applications', privateRepo: false, publicRepo: false }]));
-
+// Items get a category only so that private ones are kept out of unencrypted public files.
 const PROFILE = ['full_name', 'first_name', 'middle_name', 'last_name', 'preferred_name', 'linkedin', 'github',
   'portfolio', 'orcid', 'current_company', 'current_title', 'years_experience', 'skills',
   'job_company', 'job_title', 'job_start', 'job_end', 'job_location', 'job_description',

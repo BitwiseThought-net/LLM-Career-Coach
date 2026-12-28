@@ -37,6 +37,7 @@ No subscriptions. No usage limits. No per-token costs.
 - [Actions and inputs](#actions-and-inputs)
 - [Run on your own computer](#run-on-your-own-computer)
 - [Browser extension](#browser-extension)
+- [Encrypt your profile](#encrypt-your-profile)
 - [Secrets and variables](#secrets-and-variables)
 - [Troubleshooting](#troubleshooting)
 - [Privacy](#privacy)
@@ -163,6 +164,10 @@ jobs:
           persist-credentials: false
       - uses: BitwiseThought-net/LLM-Career-Coach/generate-profile@v1
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL }}
@@ -175,6 +180,8 @@ jobs:
 ```
 
 Download the `profile-draft` artifact from the run, review it, and commit it as `profile.json`.
+With `PROFILE_ENCRYPT_KEY` set the draft is encrypted: [decrypt it](#encrypt-your-profile) to review it,
+and commit the encrypted file as `profile.crypt`.
 The action removes the files it read from the runner only, not from your repository.
 
 </details>
@@ -207,7 +214,7 @@ Create `.github/workflows/auto-generate.yml` with this content:
 # Regenerates README.md, resumes and cover letters when profile.json or a template changes,
 # then opens a pull request. Copy to .github/workflows/auto-generate.yml in your profile repository.
 #
-# Needs: profile.json, and the secrets LITELLM_BASE_URL and LITELLM_API_KEY.
+# Needs: your profile (profile.json, profile.data or profile.crypt) and the secrets LITELLM_BASE_URL and LITELLM_API_KEY.
 # Optional variables: LITELLM_MODEL, CAREER_COACH_RUNNER.
 # Also enable Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 name: Generate files
@@ -218,6 +225,9 @@ on:
     # Only regenerate when an input changes, so merging the generated PR
     # does not start another run.
     paths:
+      # Add your own path here if you set PROFILE_PATH.
+      - profile.data
+      - profile.crypt
       - profile.json
       - README.template.md
       - RESUME.template.md
@@ -248,6 +258,10 @@ jobs:
       - name: Generate README.md
         uses: BitwiseThought-net/LLM-Career-Coach/generate-readme@v1
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
@@ -280,6 +294,10 @@ jobs:
       - name: Generate Resume(s)
         uses: BitwiseThought-net/LLM-Career-Coach/generate-resume@v1
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
@@ -312,6 +330,10 @@ jobs:
       - name: Generate Coverletter(s)
         uses: BitwiseThought-net/LLM-Career-Coach/generate-coverletter@v1
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL || secrets.LITELLM_MODEL }}
@@ -356,6 +378,16 @@ jobs:
           name: cover-letters
           path: generated
 
+      # Encrypts a profile that is still plain text. Does nothing without PROFILE_ENCRYPT_KEY.
+      - name: Encrypt the profile
+        id: encrypt
+        uses: BitwiseThought-net/LLM-Career-Coach/encrypt-profile@v1
+        with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
+
       - name: Create a timestamp
         id: timestamp
         run: echo "value=$(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> "$GITHUB_OUTPUT"
@@ -368,6 +400,7 @@ jobs:
           add-paths: |
             generated
             README.md
+            ${{ steps.encrypt.outputs.path }}
           commit-message: "${{ steps.timestamp.outputs.value }} Regenerate resumes, cover letters and README.md"
           title: "Auto: regenerate files from profile.json"
           body: LLM output. Read the diff before merging.
@@ -455,6 +488,10 @@ jobs:
           persist-credentials: false
       - uses: BitwiseThought-net/LLM-Career-Coach/analyze-job-fit@v1
         with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+          profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
           litellm-model: ${{ vars.LITELLM_MODEL }}
@@ -671,6 +708,10 @@ Use the root action and choose a `task`:
 - uses: actions/checkout@v5
 - uses: BitwiseThought-net/LLM-Career-Coach@v1
   with:
+    knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+    profile-encrypt: ${{ vars.PROFILE_ENCRYPT || secrets.PROFILE_ENCRYPT || 'true' }}
+    profile-encrypt-algorithm: ${{ vars.PROFILE_ENCRYPT_ALGORITHM || secrets.PROFILE_ENCRYPT_ALGORITHM || 'AES-256-GCM' }}
+    profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
     task: resume   # resume, coverletter, readme, analyze or profile
     litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
     litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
@@ -705,7 +746,10 @@ Inputs for every action:
 | `ollama-num-ctx` | `16384` | Ollama context window |
 | `litellm-timeout` | `550` | Seconds to wait for a reply |
 | `litellm-keep-alive` | `30m` | How long Ollama keeps the model loaded |
-| `knowledge-base` | `profile.json` | Path or URL of your profile |
+| `knowledge-base` | `profile.data`, `profile.crypt` or `profile.json` | Path or URL of your profile |
+| `profile-encrypt` | `true` | Encrypt the profile that is written, once a key is set |
+| `profile-encrypt-algorithm` | `AES-256-GCM` | Or `AES-128-GCM`, `AES-256-CBC-HMAC-SHA256` |
+| `profile-encrypt-key` | none | Encrypts and decrypts the profile |
 | `knowledge-base-token` | none | Token for a private profile URL |
 | `preflight` | `true` | Check the proxy first |
 | `working-directory` | `.` | Folder holding your files |
@@ -723,7 +767,7 @@ Task inputs (the root action accepts all of them, plus `task`):
 | `email-tag` | README | none; adds `+tag` to the email link |
 | `job-description` | analyze | required |
 | `data-folder` | profile | `data` |
-| `draft-output` | profile | `profile.json` (overwrites it) |
+| `draft-output` | profile | The profile file (overwrites it) |
 
 ## Run on your own computer
 
@@ -801,8 +845,34 @@ the start command the installer printed. Ordinary commands work as usual, and th
 ## Browser extension
 
 [`browser-extension/`](browser-extension/README.md) is a Chrome extension that fills job
-application forms from your `profile.json`, and can save new answers to your own repositories.
+application forms from your profile, encrypted or not, and can propose new answers in a pull request.
 It is installed by hand; the GitHub Actions do not use it.
+
+## Encrypt your profile
+
+Set the secret `PROFILE_ENCRYPT_KEY` and the actions keep your profile encrypted. Encrypted
+profiles are read automatically. Without a key nothing is encrypted.
+
+- **Where the profile is:** set `PROFILE_PATH` (variable or secret) to its path from the root of your
+  repository. Left unset: `profile.data`, then `profile.crypt`, then `profile.json`. If you use
+  another path, add it under `on.push.paths` in your workflow.
+- **When it is encrypted:** the `generate-profile` action writes it encrypted, and the
+  `encrypt-profile` action in the quick start workflow encrypts a plain one in its pull request.
+- **Edit it yourself:** from a clone of this repository (needs `pip install -r requirements.txt`):
+
+      tools/profile-crypt.sh decrypt profile.crypt profile.json
+      tools/profile-crypt.sh encrypt profile.json profile.crypt --force
+
+  On Windows use `tools\profile-crypt.ps1`. The key comes from `PROFILE_ENCRYPT_KEY`, `tools/.env`
+  or a prompt. Delete the plain copy afterwards and never commit it.
+
+What encryption does **not** protect:
+
+- Resumes, cover letters and `README.md` made from your profile are readable by anyone who can
+  see the repository.
+- Earlier plain-text versions stay in git history until you rewrite it.
+- Your model server receives the decrypted profile, and failed model output is printed to the log.
+- A lost key cannot be recovered. Keep a copy in a password manager.
 
 ## Secrets and variables
 
@@ -821,6 +891,7 @@ choose **New repository secret**, enter the name and value, then choose **Add se
 |---|---|---|---|
 | `LITELLM_BASE_URL` | `litellm-base-url` | Always | Base URL of your LiteLLM proxy, without `/v1`. Use `https://` if it is reached over the internet. |
 | `LITELLM_API_KEY` | `litellm-api-key` | Always | A key that your proxy accepts. |
+| `PROFILE_ENCRYPT_KEY` | `profile-encrypt-key` | To encrypt your profile | At least 16 characters, e.g. from `openssl rand -base64 32`. |
 | `KNOWLEDGE_BASE_URL_TOKEN` | `knowledge-base-token` | Only for a private `knowledge-base` URL | A fine-grained token limited to that one repository, with read-only **Contents** access. |
 
 GitHub does not show a secret again after you save it. To change one, update it with a new value.
@@ -840,6 +911,9 @@ secrets here.
 | Variable name | Used for | Default |
 |---|---|---|
 | `LITELLM_MODEL` | `litellm-model` | `qwen3.8:latest` |
+| `PROFILE_PATH` | `knowledge-base` | `profile.data`, else `profile.crypt` or `profile.json` |
+| `PROFILE_ENCRYPT` | `profile-encrypt` | `true` |
+| `PROFILE_ENCRYPT_ALGORITHM` | `profile-encrypt-algorithm` | `AES-256-GCM` |
 | `CAREER_COACH_RUNNER` | The job's `runs-on` | `ubuntu-latest` |
 
 ### Choosing a model
@@ -868,7 +942,6 @@ For anything else, add a line under `with:` in **each** step that needs it:
         with:
           litellm-base-url: ${{ secrets.LITELLM_BASE_URL }}
           litellm-api-key: ${{ secrets.LITELLM_API_KEY }}
-          knowledge-base: ${{ vars.KNOWLEDGE_BASE }}                      # optional
           knowledge-base-token: ${{ secrets.KNOWLEDGE_BASE_URL_TOKEN }}   # optional
 ```
 

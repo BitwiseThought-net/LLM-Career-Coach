@@ -101,6 +101,7 @@ import urllib.parse
 from pathlib import Path
 
 import openai
+import profile_crypt
 import httpx
 from pypdf import PdfReader, PdfWriter
 from docx import Document
@@ -1697,9 +1698,12 @@ def fetch_knowledge_base_json(url: str) -> dict:
         raise ValueError(f"Could not fetch KNOWLEDGE_BASE from {url!r}: {e}") from e
 
     try:
-        return response.json()
+        data = response.json()
+        if isinstance(data, dict) and data.get("format") == profile_crypt.FORMAT:
+            return profile_crypt.loads_profile(response.text)
+        return data
     except ValueError as e:
-        raise ValueError(f"KNOWLEDGE_BASE at {url!r} did not return valid JSON: {e}") from e
+        raise ValueError(f"KNOWLEDGE_BASE at {url!r} did not return a readable profile: {e}") from e
 
 
 def load_knowledge_base(location: str) -> dict:
@@ -1710,8 +1714,13 @@ def load_knowledge_base(location: str) -> dict:
     FileNotFoundError/json.JSONDecodeError for a local path.
     """
     if urllib.parse.urlparse(location).scheme in ("http", "https"):
-        return fetch_knowledge_base_json(location)
-    return json.loads(Path(location).read_text(encoding="utf-8"))
+        kb = fetch_knowledge_base_json(location)
+    else:
+        kb = profile_crypt.loads_profile(Path(location).read_text(encoding="utf-8"))
+    # Answers saved from job application forms (salary, address, ...) are never
+    # sent to the model or written into a generated document.
+    kb.pop("application_answers", None)
+    return kb
 
 
 def generate_profile_draft(client: openai.OpenAI, s: dict) -> None:
@@ -1752,7 +1761,7 @@ def generate_profile_draft(client: openai.OpenAI, s: dict) -> None:
     def _read_existing_kb():
         if kb_is_url:
             return fetch_knowledge_base_json(kb_location)
-        return json.loads(kb_path.read_text(encoding="utf-8")) if kb_path.is_file() else None
+        return profile_crypt.loads_profile(kb_path.read_text(encoding="utf-8")) if kb_path.is_file() else None
 
     # KNOWLEDGE_BASE_DRAFT is a naming template too (see render_filename),
     # not a raw path -- e.g. "data/{datetime.now}/profile.json" nests
@@ -1795,8 +1804,12 @@ def generate_profile_draft(client: openai.OpenAI, s: dict) -> None:
         print(f"[profile] {e}", file=sys.stderr)
         sys.exit(1)
 
+    # Saved application answers stay away from the model and are put back afterwards.
+    answers = existing_kb.pop("application_answers", None) if existing_kb is not None else None
     draft = call_llm_update_profile(client, existing_kb, source_texts)
-    ensure_parent_dir_exists(draft_path).write_text(json.dumps(draft, indent=2), encoding="utf-8")
+    if answers is not None:
+        draft["application_answers"] = answers
+    ensure_parent_dir_exists(draft_path).write_text(profile_crypt.dumps_profile(draft), encoding="utf-8")
     verb = "Updated" if existing_kb is not None else "Built"
     print(f"[profile] {verb} knowledge base at {draft_path}")
     if kb_is_url:
