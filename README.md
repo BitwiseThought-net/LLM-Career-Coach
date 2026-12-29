@@ -863,7 +863,7 @@ profiles are read automatically. Without a key nothing is encrypted.
       tools/profile-crypt.sh decrypt profile.crypt profile.json
       tools/profile-crypt.sh encrypt profile.json profile.crypt --force
 
-  On Windows use `tools\profile-crypt.ps1`. The key comes from `PROFILE_ENCRYPT_KEY`, `tools/.env`
+  On Windows use `tools\profile-crypt.ps1`. Either script lists its options with `--help`. The key comes from `PROFILE_ENCRYPT_KEY`, `tools/.env`
   or a prompt. Delete the plain copy afterwards and never commit it.
 
 What encryption does **not** protect:
