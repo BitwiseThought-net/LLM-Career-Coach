@@ -118,17 +118,27 @@
     return (stop > max / 2 ? cut.slice(0, stop) : cut).trim();
   }
 
-  function setRadio(radios, value) {
-    if (radios.some(r => r.checked)) return false;
-    const want = String(value).toLowerCase();
-    const hit = radios.find(r => clean(labelFor(r)) === want || r.value.toLowerCase() === want)
-      || (/^(yes|no)$/.test(want) && radios.find(r => new RegExp(`^${want}\\b`).test(clean(labelFor(r)))));
-    if (!hit) return false;
-    state.undo.push({ el: hit, radio: true });
-    hit.click();
-    state.filled.set(hit, true);
-    hit.closest('label')?.style.setProperty('outline', '2px solid #e8a100');
-    return true;
+  function tick(el) {
+    state.undo.push({ el, radio: true });
+    el.click();
+    state.filled.set(el, true);
+    (el.closest('label') || el.labels?.[0] || el).style.setProperty('outline', '2px solid #e8a100');
+  }
+
+  /** Ticks the saved option(s) of a radio or checkbox group. Never unticks anything. */
+  function setChoice(c, value) {
+    if (c.group.some(o => o.checked)) return false;
+    let hits;
+    if (c.lone) hits = /^(yes|true)\b/i.test(value) ? c.group : [];
+    else {
+      const wanted = String(value).split('; ').map(clean);
+      hits = c.group.filter((o, i) => wanted.includes(clean(c.options[i])) || wanted.includes(clean(o.value)));
+      // "Yes" may be spelled out as "Yes, I am authorized..."
+      if (!hits.length && /^(yes|no)$/i.test(value)) hits = c.group.filter((_, i) => new RegExp(`^${value}\\b`, 'i').test(c.options[i]));
+      if (c.kind === 'radio') hits = hits.slice(0, 1);
+    }
+    hits.forEach(tick);
+    return hits.length > 0;
   }
 
   function attach(el, file) {
@@ -151,17 +161,13 @@
     return out;
   }
 
-  function questionOf(radio) {
-    return textOf(radio.closest('fieldset')?.querySelector('legend'))
-      || textOf(document.getElementById(radio.closest('[role="radiogroup"]')?.getAttribute('aria-labelledby')));
-  }
-
-  globalThis.PADom = { describe, labelFor, questionOf, allControls, visible, textOf };
+  globalThis.PADom = { describe, labelFor, allControls, visible, textOf };
 
   globalThis.PAFill = ({ values, files }) => {
     const report = { filled: [], skipped: [] };
     const seen = {};
-    const radioGroups = new Map();
+    const { choice, customControls, sensitive } = globalThis.PAControls;
+    const choices = [];
     const note = (list, d, key) => list.push((d.label || d.aria || d.placeholder || d.name || key).slice(0, 60));
 
     for (const el of allControls()) {
@@ -175,14 +181,14 @@
         if (kind && attach(el, files?.[kind])) note(report.filled, d, kind);
         continue;
       }
-      if (!visible(el)) continue;
-
-      if (d.type === 'radio') {
-        const g = `${el.form ? [...document.forms].indexOf(el.form) : -1}:${el.name}`;
-        if (!radioGroups.has(g)) radioGroups.set(g, []);
-        radioGroups.get(g).push(el);
-        continue;
+      if (d.type === 'radio' || d.type === 'checkbox') {
+        // "I currently work here" follows the job history; the rest are answered as groups.
+        if (!(d.type === 'checkbox' && classify(d) === 'job_current')) {
+          if (visible(el) || [...(el.labels || [])].some(visible)) choices.push(el);
+          continue;
+        }
       }
+      if (!visible(el)) continue;
 
       // A question saved from an earlier application, matched by its wording.
       const saved = savedId(d.label || d.aria || d.placeholder);
@@ -207,9 +213,22 @@
         continue;
       }
       if (el.tagName !== 'SELECT' && el.value.trim()) continue; // never overwrite
+      if (el.multiple && el.tagName === 'SELECT') {
+        const wanted = String(value || '').split('; ').map(clean);
+        const hits = el.selectedOptions.length ? [] : [...el.options].filter(o => wanted.includes(clean(o.text)));
+        if (hits.length) {
+          mark(el); hits.forEach(o => { o.selected = true; });
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          state.filled.set(el, el.value); note(report.filled, d, key);
+        }
+        continue;
+      }
       if (el.tagName === 'SELECT' && el.selectedIndex > 0 && el.value) continue;
       // Custom dropdowns need a real click on an option.
-      if (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-autocomplete')) { note(report.skipped, d, key); continue; }
+      if (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-autocomplete')) {
+        report.skipped.push(`${(d.label || d.aria || d.placeholder || key).slice(0, 40)}${value ? ` → ${String(value).slice(0, 60)}` : ''}`);
+        continue;
+      }
 
       if (/_(start|end)$|grad_year/.test(key) && value) value = dateValue(el, d, value);
       if (value === undefined || value === '') { note(report.skipped, d, key); continue; }
@@ -227,17 +246,27 @@
       note(report.filled, d, key);
     }
 
-    for (const radios of radioGroups.values()) {
-      const question = questionOf(radios[0]);
-      if (!question) continue;
-      const key = classify({ label: question, type: 'radio' });
-      const saved = values.answers?.[savedId(question)];
-      const value = ['work_authorized', 'needs_sponsorship', 'relocate'].includes(key) ? values.single[key]
-        : !excluded({ label: question }) ? saved : undefined;
-      if (value === undefined) continue;
-      const d = { label: question };
-      if (value && setRadio(radios, value)) note(report.filled, d, key);
-      else if (!radios.some(r => r.checked)) note(report.skipped, d, key);
+    const done = new Set();
+    for (const el of choices) {
+      if (done.has(el)) continue;
+      const c = choice(el);
+      if (!c) continue;
+      c.group.forEach(o => done.add(o));
+      const value = ['work_authorized', 'needs_sponsorship', 'relocate'].includes(c.key) && values.single[c.key]
+        || values.answers?.[savedId(c.question)] || (c.key && c.key !== 'skills' ? values.single[c.key] : undefined);
+      if (!value || (c.lone && /^no\b/i.test(value))) continue;
+      const d = { label: c.question };
+      if (setChoice(c, value)) note(report.filled, d, c.key);
+      else if (!c.group.some(o => o.checked)) note(report.skipped, d, c.key);
+    }
+
+    // Custom widgets need real clicks; tell you what you answered last time.
+    for (const el of customControls()) {
+      if (el.matches('input:not([role=combobox])') || !visible(el) || el.getAttribute('role')?.match(/radio|checkbox|switch/)) continue;
+      const d = { ...describe(el), type: '' };
+      const question = d.label || d.aria || d.placeholder;
+      const value = values.answers?.[savedId(question)];
+      if (question && value && !excluded(d) && !sensitive(question, [value]) && el.tagName !== 'INPUT') report.skipped.push(`${question.slice(0, 40)} → ${value.slice(0, 60)}`);
     }
     return report;
   };
@@ -245,9 +274,11 @@
   globalThis.PAUndo = () => {
     let n = 0;
     for (const { el, outline, radio } of state.undo.reverse()) {
-      if (radio) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (radio && el.type === 'checkbox') { if (el.checked) el.click(); }
+      else if (radio) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }
       else {
         if (el.type === 'file') el.value = '';
+        else if (el.multiple && el.tagName === 'SELECT') setNative(el, 'selectedIndex', -1);
         else if (el.tagName === 'SELECT') setNative(el, 'selectedIndex', 0);
         else setNative(el, 'value', '');
         el.style.outline = outline;

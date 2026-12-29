@@ -3,7 +3,7 @@
   // Fields this extension must never touch.
   const NEVER = /password|passcode|social security|\bssn\b|national id|passport|date of birth|birth ?date|\bdob\b|\bgender\b|\bsex\b|pronoun|\brace\b|ethnic|hispanic|latino|veteran|disabilit|sexual orientation|transgender|criminal|convicted|felony|captcha|signature|credit card|routing number|bank account/;
   // Questions about other people.
-  const OTHERS = /reference|referr|emergency|recruiter|hiring manager|manager'?s? (name|email|phone)|supervisor/;
+  const OTHERS = /\breference|\breferr|\breferee|emergency|recruiter|hiring manager|manager'?s? (name|email|phone)|supervisor/;
 
   const AUTOCOMPLETE = {
     name: 'full_name', 'given-name': 'first_name', 'additional-name': 'middle_name',
@@ -67,7 +67,7 @@
   const SECRET = /tax ?id|driver'?s? ?licen|security (question|answer)|verification code|one time|\botp\b|\bcvv\b|\bpin\b|api ?key|secret|token|marital|religio/;
 
   function excluded(d) {
-    if (['password', 'hidden', 'submit', 'button', 'reset', 'image', 'search', 'checkbox', 'file'].includes(d.type)) return true;
+    if (['password', 'hidden', 'submit', 'button', 'reset', 'image', 'search', 'file'].includes(d.type)) return true;
     if (/(^| )(cc-|one-time-code|current-password|new-password|bday|sex)/.test(d.autocomplete || '')) return true;
     const own = [d.label, d.aria, d.placeholder, d.name, d.id, d.automation].map(clean).join(' | ');
     const section = clean(d.section);
