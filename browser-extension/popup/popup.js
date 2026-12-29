@@ -121,7 +121,7 @@ async function download(path, type) {
 }
 
 async function inject() {
-  await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['content/matcher.js', 'content/fill.js', 'content/capture.js'] });
+  await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ['content/matcher.js', 'content/fill.js', 'content/controls.js', 'content/capture.js'] });
 }
 
 $('fill').onclick = async () => {

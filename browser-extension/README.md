@@ -43,7 +43,13 @@ what to keep and press **Save ticked answers**. What happens then depends on Set
 The token is a fine-grained token limited to your profile repository, with **Contents** and
 **Pull requests** read/write. The token, the key and the decrypted profile are stored unencrypted in
 your browser profile, so use this only on a computer you trust. Passwords, government IDs, date of
-birth, demographic questions, checkboxes and references are never captured.
+birth, demographic questions, consent and agreement boxes, and references are never captured.
+
+**What is read:** text fields, text areas and rich text boxes, drop-downs (single, multiple and
+custom), radio buttons, checkboxes and switches. A group of checkboxes is saved as one answer.
+Saved answers are filled back into everything except custom drop-downs and rich text boxes, which
+are listed under "Fill these yourself". On custom widgets, press **Fill this page** before you
+answer so that your clicks are noticed.
 
 ## What needs your hand
 - Custom dropdowns and type-ahead boxes (common on Workday, Ashby, new Greenhouse forms).

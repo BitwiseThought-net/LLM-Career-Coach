@@ -144,3 +144,9 @@ test('new data is laid out like profile.json', () => {
   assert.equal(add.personal_info.LinkedIn, 'https://x.test/é');
   assert.equal(add.application_answers.answers.salary.value, '999999');
 });
+
+test('words that merely contain "reference" are not treated as references', () => {
+  const { excluded } = globalThis.PAMatcher;
+  for (const label of ['Preferred name', 'Shift preference', 'Preferred offices']) assert.equal(excluded({ label }), false, label);
+  for (const label of ['Reference 1 name', 'References', 'Referred by', 'reference_email']) assert.equal(excluded({ label }), true, label);
+});
