@@ -2,8 +2,7 @@
 # Encrypt or decrypt a profile file. Settings come from the environment or tools/.env;
 # without PROFILE_ENCRYPT_KEY you are asked for the key.
 #
-#   tools/profile-crypt.sh encrypt profile.json [profile.crypt] [-a ALGORITHM] [-f]
-#   tools/profile-crypt.sh decrypt profile.crypt [profile.json] [-f]
+#   tools/profile-crypt.sh --help    shows usage and options
 #
 # The first run installs whatever is missing.
 set -euo pipefail
@@ -11,9 +10,54 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 venv="$root/.venv-profile-crypt"
 
+usage() {
+  cat <<'EOF'
+Encrypt or decrypt a profile file.
+
+USAGE
+  tools/profile-crypt.sh encrypt INPUT [OUTPUT] [-a NAME] [-f]
+  tools/profile-crypt.sh decrypt INPUT [OUTPUT] [-f]
+  tools/profile-crypt.sh -h
+
+PARAMETERS
+  encrypt   Encrypt a plain JSON profile.
+  decrypt   Turn an encrypted profile back into plain JSON.
+  INPUT     The file to read. It is not changed unless it is also OUTPUT.
+  OUTPUT    The file to write. Default: INPUT with its extension replaced by
+            .crypt (encrypt) or .json (decrypt).
+
+OPTIONS
+  -a, --algorithm NAME  Encryption algorithm (encrypt only; decrypt reads it
+                        from the file).
+  -f, --force           Overwrite OUTPUT if it already exists.
+  -h, --help            Show this help and exit.
+
+ALGORITHMS
+  AES-256-GCM (default), AES-128-GCM, AES-256-CBC-HMAC-SHA256
+
+SETTINGS
+  Read from the environment, then from tools/.env (lines of NAME=value).
+  PROFILE_ENCRYPT_KEY        The passphrase; you are asked for it if unset.
+                             To encrypt it needs at least 16 characters.
+  PROFILE_ENCRYPT_ALGORITHM  The algorithm used when -a is not given.
+  The key is never taken from the command line. A lost key cannot be recovered.
+
+EXAMPLES
+  tools/profile-crypt.sh encrypt profile.json
+  tools/profile-crypt.sh encrypt profile.json profile.data -a AES-128-GCM -f
+  tools/profile-crypt.sh decrypt profile.data profile.json
+
+The first run that encrypts or decrypts installs whatever is missing.
+EOF
+}
+
+# Help comes first, so that asking for it never installs anything.
+for argument in "$@"; do
+  case "$argument" in -h|--help) usage; exit 0 ;; --) break ;; esac
+done
 case "${1:-}" in
   encrypt|decrypt) ;;
-  *) sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+  *) usage >&2; exit 2 ;;
 esac
 
 new_enough() { "$1" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; }

@@ -4,6 +4,7 @@ Encrypt or decrypt a profile file. PowerShell version of profile-crypt.sh.
 
 Settings come from the environment or tools\.env; without PROFILE_ENCRYPT_KEY you
 are asked for the key. The first run installs whatever is missing.
+Run with --help or -Help for usage and options.
 
 .EXAMPLE
 .\tools\profile-crypt.ps1 encrypt profile.json
@@ -12,16 +13,69 @@ are asked for the key. The first run installs whatever is missing.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0, Mandatory = $true)][ValidateSet('encrypt', 'decrypt')][string]$Action,
-    [Parameter(Position = 1, Mandatory = $true)][string]$InputFile,
+    [Parameter(Position = 0)][string]$Action,
+    [Parameter(Position = 1)][string]$InputFile,
     [Parameter(Position = 2)][string]$OutputFile,
     [Alias('a')][string]$Algorithm,
     [Alias('f')][switch]$Force,
+    [Alias('h')][switch]$Help,
     # Catches the spellings profile-crypt.sh uses: --force and --algorithm NAME.
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest
 )
 
 $ErrorActionPreference = 'Stop'
+
+$usage = @'
+Encrypt or decrypt a profile file.
+
+USAGE
+  .\tools\profile-crypt.ps1 encrypt INPUT [OUTPUT] [-Algorithm NAME] [-Force]
+  .\tools\profile-crypt.ps1 decrypt INPUT [OUTPUT] [-Force]
+  .\tools\profile-crypt.ps1 -Help
+
+PARAMETERS
+  encrypt   Encrypt a plain JSON profile.
+  decrypt   Turn an encrypted profile back into plain JSON.
+  INPUT     The file to read. It is not changed unless it is also OUTPUT.
+  OUTPUT    The file to write. Default: INPUT with its extension replaced by
+            .crypt (encrypt) or .json (decrypt).
+
+OPTIONS
+  -Algorithm NAME, -a, --algorithm
+            Encryption algorithm (encrypt only; decrypt reads it from the file).
+  -Force, -f, --force
+            Overwrite OUTPUT if it already exists.
+  -Help, -h, --help
+            Show this help and exit.
+
+ALGORITHMS
+  AES-256-GCM (default), AES-128-GCM, AES-256-CBC-HMAC-SHA256
+
+SETTINGS
+  Read from the environment, then from tools/.env (lines of NAME=value).
+  PROFILE_ENCRYPT_KEY        The passphrase; you are asked for it if unset.
+                             To encrypt it needs at least 16 characters.
+  PROFILE_ENCRYPT_ALGORITHM  The algorithm used when -Algorithm is not given.
+  The key is never taken from the command line. A lost key cannot be recovered.
+
+EXAMPLES
+  .\tools\profile-crypt.ps1 encrypt profile.json
+  .\tools\profile-crypt.ps1 encrypt profile.json profile.data -Algorithm AES-128-GCM -Force
+  .\tools\profile-crypt.ps1 decrypt profile.data profile.json
+
+The first run that encrypts or decrypts installs whatever is missing.
+'@
+
+# Help comes first, so that asking for it never installs anything. PowerShell
+# reads "--help" as a plain value, so it can arrive in any position.
+if ($Help -or (@($Action, $InputFile, $OutputFile) + @($Rest) | Where-Object { $_ -in '--help', '-help', '-h' })) {
+    Write-Output $usage
+    exit 0
+}
+if ($Action -notin 'encrypt', 'decrypt' -or -not $InputFile) {
+    [Console]::Error.WriteLine($usage)
+    exit 2
+}
 
 # PowerShell reads "--force" as a plain value, possibly as the output file name.
 $extra = @(@($OutputFile) + @($Rest) | Where-Object { $_ })
