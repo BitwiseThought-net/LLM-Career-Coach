@@ -4,7 +4,7 @@ Encrypt or decrypt a profile file. PowerShell version of profile-crypt.sh.
 
 Settings come from the environment or tools\.env; without PROFILE_ENCRYPT_KEY you
 are asked for the key. The first run installs whatever is missing.
-Run with --help or -Help for usage and options.
+Run with --help for usage and options.
 
 .EXAMPLE
 .\tools\profile-crypt.ps1 encrypt profile.json
@@ -31,7 +31,7 @@ Encrypt or decrypt a profile file.
 USAGE
   .\tools\profile-crypt.ps1 encrypt INPUT [OUTPUT] [-Algorithm NAME] [-Force]
   .\tools\profile-crypt.ps1 decrypt INPUT [OUTPUT] [-Force]
-  .\tools\profile-crypt.ps1 -Help
+  .\tools\profile-crypt.ps1 --help
 
 PARAMETERS
   encrypt   Encrypt a plain JSON profile.
@@ -45,7 +45,7 @@ OPTIONS
             Encryption algorithm (encrypt only; decrypt reads it from the file).
   -Force, -f, --force
             Overwrite OUTPUT if it already exists.
-  -Help, -h, --help
+  -h, --help
             Show this help and exit.
 
 ALGORITHMS
