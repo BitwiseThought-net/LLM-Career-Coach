@@ -17,7 +17,7 @@ Encrypt or decrypt a profile file.
 USAGE
   tools/profile-crypt.sh encrypt INPUT [OUTPUT] [-a NAME] [-f]
   tools/profile-crypt.sh decrypt INPUT [OUTPUT] [-f]
-  tools/profile-crypt.sh -h
+  tools/profile-crypt.sh --help
 
 PARAMETERS
   encrypt   Encrypt a plain JSON profile.
