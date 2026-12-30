@@ -16,6 +16,7 @@ export const emptyProfile = () => JSON.stringify({
 /** Decrypts if needed and checks that this is a profile. */
 export async function openProfile(text, key, name) {
   const envelope = readEnvelope(text);
+  if (envelope && !key) throw new Error(`${name} is encrypted. Tick “Encrypt the profile data file” and enter its key.`);
   const plain = envelope ? await decrypt(text, key) : text;
   let profile;
   try { profile = JSON.parse(plain); } catch { throw new Error(`${name} is not valid JSON.`); }

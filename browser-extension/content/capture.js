@@ -86,16 +86,10 @@
       { ...(context && { context }), key: classify(d), long: el.tagName === 'TEXTAREA' && value.trim().length > 120 });
   }
 
-  // Remember answers across the steps of a multi-page form (memory only).
-  let queue = Promise.resolve();
+  // Remember answers across the steps of a multi-page form (the background keeps them in memory).
   function remember(entry) {
-    if (!entry || !globalThis.chrome?.storage?.session) return;
-    queue = queue.then(async () => {
-      const { pending = [] } = await chrome.storage.session.get('pending');
-      const rest = pending.filter(p => !(p.host === location.hostname && p.question === entry.question));
-      if (!entry.remove) rest.push({ ...entry, host: location.hostname });
-      await chrome.storage.session.set({ pending: rest.slice(-300) });
-    }).catch(() => {});
+    if (!entry) return;
+    try { globalThis.chrome?.runtime?.sendMessage?.({ type: 'remember', entry })?.catch?.(() => {}); } catch { /* extension reloaded */ }
   }
   document.addEventListener('change', e => {
     if (e.isTrusted) remember(read(e.composedPath()[0], true, grouped()));

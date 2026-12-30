@@ -3,6 +3,31 @@
 <title>Profile Autofill</title>
 <link rel="stylesheet" href="../ui.css">
 <body class="popup">
+<section id="consent" hidden>
+  <h2>Before you start</h2>
+  <p>To fill job applications, this extension handles personal information:</p>
+  <ul>
+    <li><b>Your profile file:</b> name, contact details, work and education history, skills.</li>
+    <li><b>Application pages:</b> when you press Fill or Review, the answers you type or pick on that page.</li>
+    <li><b>Secrets you enter:</b> your GitHub token and encryption key.</li>
+  </ul>
+  <p>It is stored on this device, encrypted with a passphrase you choose. It is sent only to GitHub, to read your profile file and, when you choose, to change it by pull request. Filled values and attached files go to the job site's page. Nothing goes to the developer, and there are no analytics or ads.</p>
+  <button id="agree" class="wide">I agree</button>
+  <p class="muted">If you don’t agree, close this window and remove the extension.</p>
+</section>
+
+<section id="unlock" hidden>
+  <form id="unlockForm">
+    <p id="unlockText"></p>
+    <label>Passphrase <input id="passphrase" type="password" autocomplete="off"></label>
+    <label id="repeatRow">Repeat it <input id="repeat" type="password" autocomplete="off"></label>
+    <button id="unlockButton" class="wide">Unlock</button>
+  </form>
+  <button id="forgot" class="alt">I forgot it: erase everything</button>
+</section>
+<p id="gateStatus" role="alert"></p>
+
+<div id="app" hidden>
 <section id="actions" aria-label="This page">
   <p id="who" class="muted">Loading…</p>
   <div id="main" hidden>
@@ -40,9 +65,11 @@
   <fieldset>
     <legend>Encryption (local and remote files)</legend>
     <label class="row"><input type="checkbox" id="encrypt"> Encrypt the profile data file</label>
-    <label>Algorithm <select id="algorithm"></select></label>
-    <label>Key <input id="key" type="password" autocomplete="off"></label>
-    <p class="muted">The key is needed to read an encrypted file, and to write one. Downloads are encrypted whenever a key is set.</p>
+    <div id="cryptoBox">
+      <label>Algorithm <select id="algorithm"></select></label>
+      <label>Key <input id="key" type="password" autocomplete="off"></label>
+      <p class="muted">The key is needed to read an encrypted file, and to write one. Downloads are encrypted whenever a key is set.</p>
+    </div>
     <p id="plainNote" class="muted" hidden></p>
   </fieldset>
 
@@ -70,6 +97,8 @@
     <button id="saveExtras">Save answers</button>
     <p id="extrasStatus" role="status"></p>
   </details>
-  <button id="wipe" class="alt">Delete saved data on this device</button>
+  <button id="wipe" class="alt">Delete saved answers on this device</button>
+  <button id="lock" class="alt">Lock now</button>
 </details>
+</div>
 <script type="module" src="popup.js"></script>

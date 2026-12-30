@@ -72,13 +72,12 @@ export function setTopLevel(text, key, value) {
 }
 
 /** Adds answers to the text of a profile file. Reading an encrypted file needs the key.
- * `encrypt: false` writes plain text, except that an encrypted file in a public repository stays
- * encrypted. `isPublic`: the file goes to a public repository, so `includePrivate` says whether
+ * `encrypt: false` writes plain text, also when the file was encrypted before. `isPublic`: the file goes to a public repository, so `includePrivate` says whether
  * answers marked private go in too; left unset, only when the result is encrypted. */
 export async function addAnswers(fileText, items, { key, algorithm, isPublic, encrypt = true, includePrivate } = {}) {
   const envelope = readEnvelope(fileText);
   const plain = envelope ? await decrypt(fileText, key) : fileText;
-  const sealed = !!key && (encrypt || (!!isPublic && !!envelope));
+  const sealed = !!key && encrypt;
   const allowed = !isPublic || (includePrivate ?? sealed) ? items : items.filter(i => i.category !== 'private');
   const section = JSON.parse(plain).application_answers || {
     _note: 'Answers saved from job application forms by the autofill extension. Not used to generate resumes.'

@@ -6,7 +6,9 @@ a public GitHub repository (the layout used by [LLM-Career-Coach](https://github
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
-3. Left-click the extension icon. Under **Settings**, choose your profile file (below), enter the
+3. Left-click the extension icon. Read what it collects, press **I agree** and choose a passphrase
+   (see **Privacy and security**).
+4. Under **Settings**, choose your profile file (below), enter the
    key if you use encryption, then click **Load profile**.
 
 The page actions are at the top of the popup; settings are below them.
@@ -44,10 +46,10 @@ the same key as your `PROFILE_ENCRYPT_KEY`. The algorithm is read from the file,
 sets it for what the extension writes.
 
 **Encrypt the profile data file** is ticked by default: with a key, anything the extension writes to
-the profile file is encrypted, even if the file was plain before. Untick it to write plain text. A
-local encrypted file becomes plain at the next write. A repo file that is already encrypted stays
-encrypted, so that your data is never published by accident; to decrypt it, use
-`tools/profile-crypt.sh decrypt`. Downloads are encrypted whenever a key is set.
+the profile file is encrypted, even if the file was plain before, and so are downloads. Untick it
+to write plain text; the algorithm and key fields are then hidden. An encrypted file becomes plain
+at the next write. **For a repo file that means your profile is published, and stays in the
+repo's history.** To load an encrypted file, the box must be ticked and the key entered.
 
 ## Saving what you type
 Press **Fill this page**, type the rest, then **Review typed answers** before you submit. Tick
@@ -63,11 +65,10 @@ what to keep and press **Save ticked answers**. What happens then depends on Set
   them, and they stay in its history.**
 - **Download the new data** (nothing by default): application data (every field you typed on the
   page), profile data (the ticked answers, shaped like `profile.json`), or both. Downloads are
-  `.crypt` files when a key is set, else `.json`.
+  `.crypt` files when encryption is on, else `.json`.
 
 The token is a fine-grained token limited to your profile repository, with **Contents** and
-**Pull requests** read/write. The token, the key and the decrypted profile are stored unencrypted in
-your browser profile, so use this only on a computer you trust. Passwords, government IDs, date of
+**Pull requests** read/write. Passwords, government IDs, date of
 birth, demographic questions, consent and agreement boxes, and references are never captured.
 
 **What is read:** text fields, text areas and rich text boxes, drop-downs (single, multiple and
@@ -82,6 +83,14 @@ answer so that your clicks are noticed.
 - Date pickers that require a day, since the profile only has month and year.
 - Forms embedded from another site: use **Allow embedded form** in the popup, then Fill.
 - Anything listed under "Fill these yourself". The popup also has copy buttons for every value.
+
+## Privacy and security
+Nothing is read or collected until you press **I agree**. Everything stored (token, key, profile,
+settings and saved answers) is encrypted with AES-256-GCM under your passphrase (PBKDF2-SHA256,
+600,000 rounds); the one exception is Chrome's reference to your chosen local file. You enter it once per browser session; **Lock now** forgets it sooner. The
+passphrase is not stored and cannot be recovered: **I forgot it** erases everything. Answers typed
+on earlier steps of a form are held in memory only. Downloads and a local profile file are
+separate files, protected only if you encrypt them.
 
 ## Permissions
 `activeTab` and `scripting` (act on the current tab only when you click), `storage`, and access to

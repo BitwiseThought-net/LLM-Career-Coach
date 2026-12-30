@@ -3,6 +3,7 @@ import { buildValues, listVariants, monthYear } from '../lib/profile.js';
 import { findNew, sortItem, mergeAnswers, applyAnswers } from '../lib/answers.js';
 import { profileAdditions } from '../lib/document.js';
 import { ALGORITHMS, encrypt } from '../lib/crypto.js';
+import * as vault from '../lib/vault.js';
 import { proposeUpdate, createProfile, addAnswers } from '../lib/github.js';
 import { saveHandle, getHandle, allowAccess, readText, writeText } from '../lib/local.js';
 import { DEFAULT_NAME, emptyProfile, seal, openProfile } from '../lib/profilefile.js';
@@ -33,8 +34,7 @@ function currentValues(letter = '') {
 }
 
 async function init() {
-  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'encrypt', 'includePrivate', 'updatePr', 'token', 'remember',
-    'download', 'profile', 'profileFile', 'files', 'extras', 'variant', 'answers']);
+  store = await vault.read();
   store.remember ??= true;
   store.mode ??= 'remote';
   store.encrypt ??= true;
@@ -56,7 +56,7 @@ function showProfile() {
   $('who').textContent = `${store.profile.personal_info.full_name || '(name not filled in)'} · ${where}`;
   $('variant').replaceChildren(...listVariants(store.profile, store.files).map(v => new Option(v, v)));
   if ([...$('variant').options].some(o => o.value === store.variant)) $('variant').value = store.variant;
-  $('variant').onchange = () => { store.variant = $('variant').value; chrome.storage.local.set({ variant: store.variant }); renderCopy(); };
+  $('variant').onchange = () => { store.variant = $('variant').value; vault.write({ variant: store.variant }); renderCopy(); };
   $('attachRow').hidden = !src; // resume and cover letter PDFs live in the repository
   $('main').hidden = $('copyBox').hidden = false;
   renderCopy();
@@ -64,13 +64,16 @@ function showProfile() {
 }
 
 function showMode() {
+  $('cryptoBox').hidden = !store.encrypt;
   const local = store.mode === 'local';
   $('localBox').hidden = !local;
   $('remoteBox').hidden = local;
   $('fileName').textContent = handle ? `Chosen: ${handle.name}` : 'No file chosen.';
   $('plainNote').hidden = store.encrypt;
   $('plainNote').textContent = local ? 'The file is written as plain text the next time the extension writes to it.'
-    : 'New and plain repo files are written as plain text, which anyone can read. A repo file that is already encrypted stays encrypted.';
+    : store.loaded?.mode === 'remote' && store.loaded.encrypted
+      ? 'Your repo file is encrypted now. The next pull request publishes it as plain text, which anyone can read and which stays in the repo’s history.'
+      : 'The repo file is written as plain text, which anyone can read.';
   // Until you choose, private answers go only into encrypted files.
   const including = store.includePrivate ?? !!(store.encrypt && store.key);
   $('privateBox').hidden = local;
@@ -82,7 +85,7 @@ function showMode() {
 
 function renderSettings() {
   // Saved as you type, because a popup closes as soon as you click elsewhere.
-  const keep = (id, value) => { store[id] = value; chrome.storage.local.set({ [id]: value }); };
+  const keep = (id, value) => { store[id] = value; vault.write({ [id]: value }); };
   for (const radio of document.querySelectorAll('input[name=mode]')) {
     radio.checked = radio.value === store.mode;
     radio.onchange = () => { keep('mode', radio.value); showMode(); };
@@ -206,10 +209,12 @@ const say = t => { $('loadStatus').textContent = t; };
 
 /** Stores a freshly read profile and shows it. */
 async function adopt(loaded, { profile, algorithm }, files) {
+  loaded.encrypted = !!algorithm;
   Object.assign(store, { loaded, profile, files });
   if (algorithm) store.algorithm = $('algorithm').value = algorithm;
-  await chrome.storage.local.set({ loaded, profile, files, ...(algorithm && { algorithm }) });
+  await vault.write({ loaded, profile, files, ...(algorithm && { algorithm }) });
   showProfile();
+  showMode();
 }
 
 const summary = (profile, path, algorithm) => `Loaded ${profile.personal_info.full_name || 'an unnamed profile'}: ` +
@@ -301,9 +306,10 @@ function renderFound() {
 /** Saves a JSON file to the Downloads folder, encrypted when a key is set. */
 async function downloadJson(name, data) {
   let text = JSON.stringify(data, null, 2) + '\n';
-  if (store.key) text = await encrypt(text, store.key, $('algorithm').value);
+  const key = store.encrypt ? store.key : '';
+  if (key) text = await encrypt(text, key, $('algorithm').value);
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const filename = `${name}.${store.key ? 'crypt' : 'json'}`;
+  const filename = `${name}.${key ? 'crypt' : 'json'}`;
   el('a', { href: url, download: filename }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return filename;
@@ -316,7 +322,7 @@ async function updateLocal(picked) {
   if (!result.added) return 'Profile file: nothing to add.';
   await writeText(handle, result.text);
   store.profile = JSON.parse(result.plain);
-  await chrome.storage.local.set({ profile: store.profile });
+  await vault.write({ profile: store.profile });
   return `Added ${result.added} answer(s) to ${handle.name}.`;
 }
 
@@ -332,7 +338,7 @@ $('keep').onclick = async () => {
 
   if (store.remember && picked.length) await attempt('This device', async () => {
     store.answers = mergeAnswers(store.answers, picked, { replace: true }).merged;
-    await chrome.storage.local.set({ answers: store.answers });
+    await vault.write({ answers: store.answers });
     return `Remembered ${picked.length} answer(s) on this device.`;
   });
   if (['application', 'both'].includes(mode) && captured.length) await attempt('Application data', async () => {
@@ -362,15 +368,60 @@ $('keep').onclick = async () => {
 
 $('saveExtras').onclick = async () => {
   store.extras = Object.fromEntries(EXTRAS.map(([k]) => [k, $(`x-${k}`).value.trim()]));
-  await chrome.storage.local.set({ extras: store.extras });
+  await vault.write({ extras: store.extras });
   $('extrasStatus').textContent = 'Saved on this device.';
 };
 
 $('wipe').onclick = async () => {
   if ($('wipe').dataset.sure !== 'yes') { $('wipe').dataset.sure = 'yes'; $('wipe').textContent = 'Click again to delete'; return; }
-  await chrome.storage.local.remove(['answers', 'extras', 'applications']);
+  await vault.remove(['answers', 'extras']);
   await chrome.storage.session.remove('pending');
   location.reload();
 };
 
-init().catch(e => { $('who').textContent = e.message; });
+// Nothing is read or collected until you have agreed and unlocked.
+const gateSay = e => { $('gateStatus').textContent = e.message || e; };
+
+async function gate() {
+  const { consent } = await chrome.storage.local.get('consent');
+  const state = consent ? await vault.status() : 'consent';
+  $('consent').hidden = state !== 'consent';
+  $('unlock').hidden = !['new', 'locked'].includes(state);
+  $('app').hidden = state !== 'open';
+  $('repeatRow').hidden = state !== 'new';
+  $('unlockText').textContent = state === 'new'
+    ? 'Choose a passphrase. It encrypts everything this extension stores, and you enter it once each time you start Chrome. If you forget it, you have to erase the data and set up again.'
+    : 'Enter your passphrase.';
+  $('unlockButton').textContent = state === 'new' ? 'Set passphrase' : 'Unlock';
+  $('forgot').hidden = state !== 'locked';
+  if (state === 'locked' || state === 'new') $('passphrase').focus();
+  if (state === 'open') await init();
+}
+
+$('agree').onclick = async () => { await chrome.storage.local.set({ consent: 1 }); await gate(); };
+
+$('unlockForm').onsubmit = async e => {
+  e.preventDefault();
+  $('gateStatus').textContent = '';
+  $('unlockButton').disabled = true;
+  try {
+    const passphrase = $('passphrase').value;
+    if (await vault.status() === 'new') {
+      if (passphrase !== $('repeat').value) throw new Error('The two passphrases differ.');
+      await vault.create(passphrase);
+    } else await vault.unlock(passphrase);
+    $('passphrase').value = $('repeat').value = '';
+    await gate();
+  } catch (error) { gateSay(error); }
+  $('unlockButton').disabled = false;
+};
+
+$('lock').onclick = async () => { await vault.lock(); location.reload(); };
+
+$('forgot').onclick = async () => {
+  if ($('forgot').dataset.sure !== 'yes') { $('forgot').dataset.sure = 'yes'; $('forgot').textContent = 'Click again to erase everything'; return; }
+  await vault.reset();
+  location.reload();
+};
+
+gate().catch(gateSay);
