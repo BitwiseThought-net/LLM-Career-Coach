@@ -220,6 +220,3 @@ job. Press **Save answers**. These stay on this device and take priority over th
 | Nothing was filled | Load a profile with your details in it. For an embedded form, use **Allow embedded form** |
 | A change to your profile does not show | Press **Load profile** again |
 | Browser pages or the Chrome Web Store | Chrome does not let extensions act on them |
-
-Still stuck? [Open an issue](https://github.com/BitwiseThought-net/LLM-Career-Coach/issues). Do not
-include your key, token or profile.
