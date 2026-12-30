@@ -3,46 +3,67 @@
 <title>Profile Autofill</title>
 <link rel="stylesheet" href="../ui.css">
 <body class="popup">
-<p id="who" class="muted">Loading…</p>
-<div id="main" hidden>
-  <label>Resume variant <select id="variant"></select></label>
-  <label class="row"><input type="checkbox" id="attach" checked> Attach resume and cover letter PDFs</label>
-  <button id="fill" class="wide">Fill this page</button>
-  <div class="row"><button id="review" class="alt">Review typed answers</button><button id="undo" class="alt">Undo</button><button id="frames" class="alt" hidden>Allow embedded form</button></div>
-</div>
-<p id="status" role="status"></p>
-<div id="found" hidden>
-  <div id="items"></div>
-  <button id="keep" class="wide">Save ticked answers</button>
-</div>
-<details id="copyBox" hidden><summary>Copy a value by hand</summary><div id="copy"></div></details>
+<section id="actions" aria-label="This page">
+  <p id="who" class="muted">Loading…</p>
+  <div id="main" hidden>
+    <label>Resume variant <select id="variant"></select></label>
+    <label class="row" id="attachRow"><input type="checkbox" id="attach" checked> Attach resume and cover letter PDFs</label>
+    <button id="fill" class="wide">Fill this page</button>
+    <div class="row"><button id="review" class="alt">Review typed answers</button><button id="undo" class="alt">Undo</button><button id="frames" class="alt" hidden>Allow embedded form</button></div>
+  </div>
+  <p id="status" role="status"></p>
+  <div id="found" hidden>
+    <div id="items"></div>
+    <button id="keep" class="wide">Save ticked answers</button>
+  </div>
+  <details id="copyBox" hidden><summary>Copy a value by hand</summary><div id="copy"></div></details>
+</section>
 
-<details open id="settings">
+<details id="settings">
   <summary>Settings</summary>
-  <label>Public repo with your profile <input id="source" placeholder="you/you"></label>
-  <label>Profile file, from the repo root <input id="profilePath" placeholder="profile.data, profile.crypt or profile.json"></label>
-  <label>Encryption algorithm <select id="algorithm"></select></label>
-  <label>Encryption key <input id="key" type="password" autocomplete="off"></label>
-  <label class="row"><input type="checkbox" id="updatePr"> Update the profile file with a pull request</label>
-  <label>GitHub token (only needed for pull requests) <input id="token" type="password" autocomplete="off"></label>
-  <button id="load">Load profile</button>
+
+  <fieldset>
+    <legend>Profile file</legend>
+    <label class="row"><input type="radio" name="mode" value="local"> Local profile file</label>
+    <label class="row"><input type="radio" name="mode" value="remote"> Remote repo profile file</label>
+    <div id="localBox" hidden>
+      <p id="fileName" class="muted"></p>
+      <div class="row"><button id="openFile" class="alt">Open existing file…</button><button id="createFile" class="alt">Create new file…</button></div>
+    </div>
+    <div id="remoteBox">
+      <label>Public repo with your profile <input id="source" placeholder="you/you"></label>
+      <label>File path, from the repo root <input id="profilePath" placeholder="profile.data"></label>
+      <label>GitHub token (to create the file or update it) <input id="token" type="password" autocomplete="off"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Encryption (local and remote files)</legend>
+    <label>Algorithm <select id="algorithm"></select></label>
+    <label>Key <input id="key" type="password" autocomplete="off"></label>
+    <p class="muted">With a key, the profile file and downloads are written encrypted. Without one they are plain text.</p>
+  </fieldset>
+
+  <button id="load" class="wide">Load profile</button>
   <p id="loadStatus" role="status"></p>
 
-  <h2>When you save typed answers</h2>
-  <label class="row"><input type="checkbox" id="remember"> Remember them on this device</label>
-  <label>Download the new data <select id="download">
-    <option value="none">Nothing</option>
-    <option value="application">Application data</option>
-    <option value="profile">Profile data</option>
-    <option value="both">Both</option>
-  </select></label>
-  <p class="muted">Downloads are encrypted when a key is set.</p>
-  <button id="wipe" class="alt">Delete saved data on this device</button>
+  <fieldset>
+    <legend>When you save typed answers</legend>
+    <label class="row"><input type="checkbox" id="updatePr"> <span id="updateText"></span></label>
+    <label class="row"><input type="checkbox" id="remember"> Remember them on this device</label>
+    <label>Download the new data <select id="download">
+      <option value="none">Nothing</option>
+      <option value="application">Application data</option>
+      <option value="profile">Profile data</option>
+      <option value="both">Both</option>
+    </select></label>
+  </fieldset>
 
   <details><summary>Answers that are not in your profile</summary>
     <div id="extras"></div>
     <button id="saveExtras">Save answers</button>
     <p id="extrasStatus" role="status"></p>
   </details>
+  <button id="wipe" class="alt">Delete saved data on this device</button>
 </details>
 <script type="module" src="popup.js"></script>

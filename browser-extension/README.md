@@ -1,13 +1,15 @@
 # Profile Autofill for Job Applications
 
-A Chrome extension that fills job application forms from the profile in a public GitHub
-repository (the layout used by [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach)).
+A Chrome extension that fills job application forms from a profile file, on this computer or in
+a public GitHub repository (the layout used by [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach)).
 
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
-3. Left-click the extension icon. Under **Settings**, enter your repo (and, if your profile is
-   encrypted, the key), then click **Load profile**.
+3. Left-click the extension icon. Under **Settings**, choose your profile file (below), enter the
+   key if you use encryption, then click **Load profile**.
+
+The page actions are at the top of the popup; settings are below them.
 
 ## Use
 Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) and press
@@ -22,20 +24,36 @@ Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) 
 - Profile data is cached. Press **Load profile** again after your repo changes.
 
 ## The profile file
-The extension reads **Profile file** from Settings, or else `profile.data`, `profile.crypt` or
-`profile.json`. Encrypted files use the format of `profile_crypt.py`; enter the same key as your
-`PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector sets it for what the
-extension writes.
+Choose one of two in Settings:
+
+- **Local profile file.** **Open existing file…** or **Create new file…**. The file dialog needs a
+  tab, so from the popup these buttons first open Settings in one. Chrome does not give extensions
+  file paths, so you pick the file instead of typing its path, and only its name is shown. Chrome
+  may ask you to allow access again after a restart; choose to allow it on every visit. If the
+  file is empty or missing, an empty profile is written to it. **Create new file…** replaces the
+  contents of a file you pick, so use **Open existing file…** for your current profile. If a
+  missing file cannot be recreated, use
+  **Create new file…**. Resume and cover letter PDFs are not attached in this mode.
+- **Remote repo profile file.** Enter the repository and, if you like, the file path (otherwise
+  `profile.data`, `profile.crypt` or `profile.json`). If the file is not there, **Load profile**
+  opens a pull request that creates an empty one (`profile.data` unless you gave a path). This
+  needs a token; the file is on the default branch once you merge.
+
+**Encryption** settings apply to both. Encrypted files use the format of `profile_crypt.py`; enter
+the same key as your `PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector
+sets it for what the extension writes. With a key, anything the extension writes to the profile
+file is encrypted, even if the file was plain before.
 
 ## Saving what you type
 Press **Fill this page**, type the rest, then **Review typed answers** before you submit. Tick
 what to keep and press **Save ticked answers**. What happens then depends on Settings:
 
 - **Remember them on this device** (on by default).
-- **Update the profile file with a pull request** (off by default). Answers go in an
-  `application_answers` section that the generator never sends to a model. Nothing is committed to
-  the default branch. An encrypted file stays encrypted. **A plain file is public, so salary,
-  address, contact details, work authorization and similar answers are left out of it.**
+- **Add new answers to the profile file** (off by default). Answers go in an
+  `application_answers` section that the generator never sends to a model. A local file is written
+  directly. A repo file is changed by pull request, never on the default branch. **Without a key
+  the repo file is public plain text, so salary, address, contact details, work authorization and
+  similar answers are left out of it.**
 - **Download the new data** (nothing by default): application data (every field you typed on the
   page), profile data (the ticked answers, shaped like `profile.json`), or both. Downloads are
   `.crypt` files when a key is set, else `.json`.

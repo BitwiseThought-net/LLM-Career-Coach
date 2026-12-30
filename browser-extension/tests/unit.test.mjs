@@ -53,10 +53,11 @@ test('documents and values', () => {
 });
 
 import { sortItem, findNew, mergeAnswers, applyAnswers } from '../lib/answers.js';
-import { setTopLevel, proposeUpdate } from '../lib/github.js';
+import { setTopLevel, proposeUpdate, addAnswers, createProfile } from '../lib/github.js';
 import { fetchProfile } from '../lib/repo.js';
 import { ALGORITHMS, encrypt, decrypt } from '../lib/crypto.js';
 import { isoMonth, profileAdditions } from '../lib/document.js';
+import { emptyProfile, seal, openProfile } from '../lib/profilefile.js';
 
 const KEY = 'correct horse battery staple';
 test('answers are sorted, compared and merged', () => {
@@ -149,4 +150,17 @@ test('words that merely contain "reference" are not treated as references', () =
   const { excluded } = globalThis.PAMatcher;
   for (const label of ['Preferred name', 'Shift preference', 'Preferred offices']) assert.equal(excluded({ label }), false, label);
   for (const label of ['Reference 1 name', 'References', 'Referred by', 'reference_email']) assert.equal(excluded({ label }), true, label);
+});
+
+test('an empty profile is created, encrypted when a key is set, and answers can be added to it', async () => {
+  const key = 'a-long-enough-test-key';
+  const plainFile = await seal(emptyProfile(), {});
+  assert.equal((await openProfile(plainFile, '', 'p')).algorithm, null);
+  const secretFile = await seal(emptyProfile(), { key, algorithm: 'AES-128-GCM' });
+  assert.equal((await openProfile(secretFile, key, 'p')).algorithm, 'AES-128-GCM');
+  const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
+  assert.equal((await addAnswers(plainFile, [item], { isPublic: true })).withheld, 1); // public and plain
+  assert.equal((await addAnswers(plainFile, [item], {})).added, 1); // local file
+  const sealed = await addAnswers(plainFile, [item], { key, isPublic: true }); // a key encrypts it
+  assert.equal((await openProfile(sealed.text, key, 'p')).profile.application_answers.answers.salary.value, '1');
 });
