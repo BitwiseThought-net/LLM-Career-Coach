@@ -41,8 +41,13 @@ Choose one of two in Settings:
 
 **Encryption** settings apply to both. Encrypted files use the format of `profile_crypt.py`; enter
 the same key as your `PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector
-sets it for what the extension writes. With a key, anything the extension writes to the profile
-file is encrypted, even if the file was plain before.
+sets it for what the extension writes.
+
+**Encrypt the profile data file** is ticked by default: with a key, anything the extension writes to
+the profile file is encrypted, even if the file was plain before. Untick it to write plain text. A
+local encrypted file becomes plain at the next write. A repo file that is already encrypted stays
+encrypted, so that your data is never published by accident; to decrypt it, use
+`tools/profile-crypt.sh decrypt`. Downloads are encrypted whenever a key is set.
 
 ## Saving what you type
 Press **Fill this page**, type the rest, then **Review typed answers** before you submit. Tick
