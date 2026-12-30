@@ -15,11 +15,7 @@ Profile Autofill fills job application forms from your own profile file. It neve
 
 ## Set up
 
-### First run
-1. Click the extension icon. Read what it handles and press **I agree**.
-2. Choose a passphrase of at least 10 characters and press **Set passphrase**.
-3. Open **Settings**, choose your profile file, set up encryption and press **Load profile**.
-
+### Passphrase
 You enter the passphrase once each time you start Chrome. It cannot be recovered. **I forgot
 it: erase everything** (press twice) deletes what the extension stored, and you set it up again.
 Your profile file itself is not deleted.
