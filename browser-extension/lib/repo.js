@@ -1,5 +1,5 @@
 // Locating and downloading files from a public GitHub repository.
-import { readEnvelope, decrypt } from './crypto.js';
+import { openProfile } from './profilefile.js';
 
 const RAW = 'https://raw.githubusercontent.com';
 const DEFAULT_PATHS = ['profile.data', 'profile.crypt', 'profile.json'];
@@ -42,15 +42,11 @@ export async function fetchProfile(src, { path, key } = {}) {
     const res = await fetch(rawUrl(src, candidate), { cache: 'no-store' });
     if (res.status === 404) continue;
     if (!res.ok) throw new Error(`GitHub returned ${res.status}.`);
-    let text = await res.text();
-    const envelope = readEnvelope(text);
-    if (envelope) text = await decrypt(text, key);
-    let data;
-    try { data = JSON.parse(text); } catch { throw new Error(`${candidate} is not valid JSON.`); }
-    if (!data?.personal_info?.full_name) throw new Error('The file has no personal_info.full_name.');
-    return { profile: data, path: candidate, algorithm: envelope?.algorithm || null };
+    const { profile, algorithm } = await openProfile(await res.text(), key, candidate);
+    return { profile, path: candidate, algorithm };
   }
-  throw new Error(`${wanted || DEFAULT_PATHS.join(', ')} not found. Is the repository public?`);
+  throw Object.assign(new Error(`${wanted || DEFAULT_PATHS.join(', ')} not found. Is the repository public?`),
+    { missing: true, path: wanted });
 }
 
 /** Lists the repo's generated/ files (resumes and cover letters). Optional: returns [] on failure. */

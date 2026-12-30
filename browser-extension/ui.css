@@ -3,7 +3,7 @@ body { font: 14px/1.45 system-ui, sans-serif; margin: 0; padding: 14px; }
 .popup { width: 420px; }
 .page { max-width: 560px; margin: 0 auto; }
 label { display: block; margin: 0 0 10px; }
-label > input:not([type=checkbox]), label > select { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px; font: inherit; }
+label > input:not([type=checkbox]):not([type=radio]), label > select { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; padding: 6px; font: inherit; }
 label.row, .row { display: flex; gap: 8px; align-items: center; }
 button { font: inherit; padding: 7px 12px; border: 0; border-radius: 6px; background: #1f5fbf; color: #fff; cursor: pointer; }
 .wide { width: 100%; margin-bottom: 8px; }
@@ -17,3 +17,9 @@ summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
 .item { border-bottom: 1px solid #8885; padding: 6px 0; }
 .item label { margin: 0; }
 .value { white-space: pre-wrap; max-height: 4.5em; overflow: auto; margin: 2px 0 4px; }
+[hidden] { display: none !important; }
+fieldset { border: 1px solid #8885; border-radius: 6px; margin: 0 0 12px; padding: 8px 10px 2px; }
+legend { font-weight: 600; padding: 0 4px; }
+#actions { border-bottom: 2px solid #8885; margin-bottom: 4px; }
+fieldset .row > button { margin-bottom: 8px; }
+#loadStatus { white-space: pre-line; overflow-wrap: anywhere; }

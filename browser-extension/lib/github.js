@@ -1,6 +1,7 @@
 // Writes to GitHub with the user's fine-grained token.
 import { mergeAnswers } from './answers.js';
-import { readEnvelope, decrypt, encrypt } from './crypto.js';
+import { readEnvelope, decrypt } from './crypto.js';
+import { seal, openProfile, emptyProfile } from './profilefile.js';
 const API = 'https://api.github.com';
 
 async function call(token, path, { method = 'GET', body, ok404 = false } = {}) {
@@ -70,46 +71,82 @@ export function setTopLevel(text, key, value) {
   return `${head}${head.endsWith('{') ? '' : ','}\n  ${JSON.stringify(key)}: ${body}\n${text.slice(close)}`;
 }
 
-/** Adds answers to the profile on a branch and opens (or reuses) a pull request. Never writes to the default branch. An encrypted
- * file stays encrypted. A plain one never receives answers marked private. */
-export async function proposeUpdate(token, src, items, { key, algorithm } = {}) {
-  if (!token) throw new Error('Add a GitHub token in Settings.');
-  const root = repoPath(src);
-  const base = (await call(token, root)).default_branch;
-  const open = await call(token, `${root}/pulls?state=open&per_page=100`);
-  const existing = open.find(p => p.head.ref.startsWith('autofill/') && p.head.repo?.full_name?.toLowerCase() === `${src.owner}/${src.repo}`.toLowerCase());
-  const branch = existing?.head.ref || `autofill/profile-data-${Date.now()}`;
-  const file = await readFile(token, src, src.path, existing ? branch : base);
-  if (!file) throw new Error(`${src.path} was not found.`);
-  const envelope = readEnvelope(file.text);
-  const plain = envelope ? await decrypt(file.text, key) : file.text;
-  const allowed = envelope ? items : items.filter(i => i.category !== 'private');
-  const withheld = items.length - allowed.length;
+/** Adds answers to the text of a profile file. An encrypted file needs the key; with a key the
+ * result is encrypted. `isPublic`: an unencrypted result never receives answers marked private. */
+export async function addAnswers(fileText, items, { key, algorithm, isPublic } = {}) {
+  const envelope = readEnvelope(fileText);
+  const plain = envelope ? await decrypt(fileText, key) : fileText;
+  const allowed = key || !isPublic ? items : items.filter(i => i.category !== 'private');
   const section = JSON.parse(plain).application_answers || {
     _note: 'Answers saved from job application forms by the autofill extension. Not used to generate resumes.'
   };
   const { merged, added } = mergeAnswers(section.answers, allowed);
-  if (!added) return { added: 0, withheld, url: existing?.html_url };
+  const updated = setTopLevel(plain, 'application_answers', { ...section, answers: merged });
+  return {
+    added, withheld: items.length - allowed.length, plain: updated, encrypted: !!key,
+    text: added ? await seal(updated, { key, algorithm: algorithm || envelope?.algorithm }) : fileText
+  };
+}
 
+/** The autofill pull request that is already open, or a new branch name. */
+async function workBranch(token, src) {
+  const root = repoPath(src);
+  const base = (await call(token, root)).default_branch;
+  const open = await call(token, `${root}/pulls?state=open&per_page=100`);
+  const existing = open.find(p => p.head.ref.startsWith('autofill/') && p.head.repo?.full_name?.toLowerCase() === `${src.owner}/${src.repo}`.toLowerCase());
+  return { base, existing, branch: existing?.head.ref || `autofill/profile-data-${Date.now()}` };
+}
+
+/** Commits one file on the branch and makes sure there is a pull request for it. */
+async function commit(token, src, { base, existing, branch }, { path, text, sha, title, body }) {
+  const root = repoPath(src);
   if (!existing) {
     const head = await call(token, `${root}/git/ref/heads/${base}`);
     await call(token, `${root}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${branch}`, sha: head.object.sha } });
   }
-  let text = setTopLevel(plain, 'application_answers', { ...section, answers: merged });
-  if (envelope) text = await encrypt(text, key, algorithm || envelope.algorithm);
-  await call(token, `${root}/contents/${filePath(src.path)}`, {
-    method: 'PUT', body: { message: 'Add job application answers to the profile', branch, sha: file.sha, content: toBase64(text) }
+  await call(token, `${root}/contents/${filePath(path)}`, {
+    method: 'PUT', body: { message: title, branch, ...(sha && { sha }), content: toBase64(text) }
   });
-  if (existing) return { added, withheld, url: existing.html_url };
+  if (existing) return existing.html_url;
   try {
-    const pr = await call(token, `${root}/pulls`, {
-      method: 'POST', body: { title: 'Add job application answers to the profile', head: branch, base,
-        body: envelope ? `The file is encrypted. To review it: tools/profile-crypt.sh decrypt ${src.path}` : 'Review every value: this repository is public.' }
-    });
-    return { added, withheld, url: pr.html_url };
+    return (await call(token, `${root}/pulls`, { method: 'POST', body: { title, head: branch, base, body } })).html_url;
   } catch (e) {
     if (e.status !== 422) throw e; // a workflow may have opened the pull request first
     const [pr] = await call(token, `${root}/pulls?state=open&head=${src.owner}:${branch}`);
-    return { added, withheld, url: pr?.html_url };
+    return pr?.html_url;
   }
+}
+
+/**
+ * For a profile file that is not in the repository: opens a pull request that creates an empty
+ * one. If an open autofill pull request already holds the file, that copy is returned instead.
+ */
+export async function createProfile(token, src, path, { key, algorithm } = {}) {
+  if (!token) throw new Error(`${path} does not exist. Add a GitHub token to create it with a pull request.`);
+  const work = await workBranch(token, src);
+  const onBase = await readFile(token, src, path, work.base);
+  const found = onBase || (work.existing && await readFile(token, src, path, work.branch));
+  if (found) return { ...await openProfile(found.text, key, path), created: false, pending: !onBase, url: work.existing?.html_url };
+  const plain = emptyProfile();
+  const url = await commit(token, src, work, {
+    path, text: await seal(plain, { key, algorithm }), title: 'Create the profile file',
+    body: 'An empty profile. Fill in your details after merging.'
+  });
+  return { profile: JSON.parse(plain), algorithm: key ? algorithm : null, created: true, pending: true, url };
+}
+
+/** Adds answers to the profile on a branch and opens (or reuses) a pull request. Never writes to
+ * the default branch. With a key the file is written encrypted. */
+export async function proposeUpdate(token, src, items, { key, algorithm } = {}) {
+  if (!token) throw new Error('Add a GitHub token in Settings.');
+  const work = await workBranch(token, src);
+  const file = await readFile(token, src, src.path, work.existing ? work.branch : work.base);
+  if (!file) throw new Error(`${src.path} was not found. Press Load profile to create it.`);
+  const { added, withheld, text, encrypted } = await addAnswers(file.text, items, { key, algorithm, isPublic: true });
+  if (!added) return { added, withheld, url: work.existing?.html_url };
+  const url = await commit(token, src, work, {
+    path: src.path, text, sha: file.sha, title: 'Add job application answers to the profile',
+    body: encrypted ? `The file is encrypted. To review it: tools/profile-crypt.sh decrypt ${src.path}` : 'Review every value: this repository is public.'
+  });
+  return { added, withheld, url };
 }

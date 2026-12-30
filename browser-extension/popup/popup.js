@@ -3,7 +3,9 @@ import { buildValues, listVariants, monthYear } from '../lib/profile.js';
 import { findNew, sortItem, mergeAnswers, applyAnswers } from '../lib/answers.js';
 import { profileAdditions } from '../lib/document.js';
 import { ALGORITHMS, encrypt } from '../lib/crypto.js';
-import { proposeUpdate } from '../lib/github.js';
+import { proposeUpdate, createProfile, addAnswers } from '../lib/github.js';
+import { saveHandle, getHandle, allowAccess, readText, writeText } from '../lib/local.js';
+import { DEFAULT_NAME, emptyProfile, seal, openProfile } from '../lib/profilefile.js';
 
 const $ = id => document.getElementById(id);
 const YESNO = ['', 'Yes', 'No'];
@@ -15,7 +17,9 @@ const EXTRAS = [
   ['relocate', 'Willing to relocate?', YESNO], ['salary', 'Salary expectation'],
   ['start_availability', 'Notice period / availability'], ['how_heard', 'How did you hear about us (default)']
 ];
-let store, src, tab, found = [], captured = [];
+let store, src, tab, handle, found = [], captured = [];
+// The same page is the toolbar popup and, opened in a tab, the settings page.
+let inTab = false;
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 
@@ -29,29 +33,51 @@ function currentValues(letter = '') {
 }
 
 async function init() {
-  store = await chrome.storage.local.get(['source', 'profilePath', 'algorithm', 'key', 'updatePr', 'token', 'remember',
+  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'updatePr', 'token', 'remember',
     'download', 'profile', 'profileFile', 'files', 'extras', 'variant', 'answers']);
   store.remember ??= true;
+  store.mode ??= 'remote';
+  // Profiles loaded before there was a choice all came from a repository.
+  if (!store.loaded && store.profile) store.loaded = { mode: 'remote', source: store.source, path: store.profileFile || 'profile.json' };
+  inTab = !!await chrome.tabs.getCurrent();
+  if (inTab) { document.body.className = 'page'; $('actions').hidden = true; }
+  handle = await getHandle();
   renderSettings();
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   showProfile();
 }
 
 function showProfile() {
-  if (!store.profile) { $('who').textContent = 'Add your repository under Settings, then load your profile.'; return; }
-  src = { ...parseSource(store.source), path: store.profileFile || 'profile.json' };
-  $('who').textContent = `${store.profile.personal_info.full_name} · ${src.owner}/${src.repo}/${src.path}`;
+  if (!store.profile) { $('who').textContent = 'Choose your profile file below, then load it.'; $('settings').open = true; return; }
+  const { loaded } = store;
+  src = loaded.mode === 'remote' ? { ...parseSource(loaded.source), path: loaded.path } : null;
+  const where = src ? `${src.owner}/${src.repo}/${src.path}` : `local file ${loaded.path}`;
+  $('who').textContent = `${store.profile.personal_info.full_name || '(name not filled in)'} · ${where}`;
   $('variant').replaceChildren(...listVariants(store.profile, store.files).map(v => new Option(v, v)));
   if ([...$('variant').options].some(o => o.value === store.variant)) $('variant').value = store.variant;
   $('variant').onchange = () => { store.variant = $('variant').value; chrome.storage.local.set({ variant: store.variant }); renderCopy(); };
+  $('attachRow').hidden = !src; // resume and cover letter PDFs live in the repository
   $('main').hidden = $('copyBox').hidden = false;
   renderCopy();
-  findFrames();
+  if (!inTab) findFrames();
+}
+
+function showMode() {
+  const local = store.mode === 'local';
+  $('localBox').hidden = !local;
+  $('remoteBox').hidden = local;
+  $('fileName').textContent = handle ? `Chosen: ${handle.name}` : 'No file chosen.';
+  $('updateText').textContent = local ? 'Add new answers to the local profile file' : 'Add new answers to the repo profile file, by pull request';
 }
 
 function renderSettings() {
   // Saved as you type, because a popup closes as soon as you click elsewhere.
   const keep = (id, value) => { store[id] = value; chrome.storage.local.set({ [id]: value }); };
+  for (const radio of document.querySelectorAll('input[name=mode]')) {
+    radio.checked = radio.value === store.mode;
+    radio.onchange = () => { keep('mode', radio.value); showMode(); };
+  }
+  showMode();
   for (const id of ['source', 'profilePath', 'key', 'token']) {
     $(id).value = store[id] || '';
     $(id).oninput = () => keep(id, $(id).value.trim());
@@ -130,11 +156,11 @@ $('fill').onclick = async () => {
   try {
     const variant = $('variant').value;
     const files = store.files || [];
-    const txt = findDocument(files, variant, 'cover', 'txt');
+    const txt = src && findDocument(files, variant, 'cover', 'txt');
     const letter = txt ? await fetch(rawUrl(src, txt)).then(r => r.ok ? r.text() : '') : '';
     const values = currentValues(letter);
     const docs = {};
-    if ($('attach').checked) {
+    if (src && $('attach').checked) {
       for (const kind of ['resume', 'cover']) {
         const path = findDocument(files, variant, kind, 'pdf');
         if (path) docs[kind] = await download(path, 'application/pdf');
@@ -163,21 +189,74 @@ $('undo').onclick = async () => {
   } catch (e) { $('status').textContent = e.message; }
 };
 
-$('load').onclick = async () => {
-  const say = t => { $('loadStatus').textContent = t; };
-  say('Loading…');
+const say = t => { $('loadStatus').textContent = t; };
+
+/** Stores a freshly read profile and shows it. */
+async function adopt(loaded, { profile, algorithm }, files) {
+  Object.assign(store, { loaded, profile, files });
+  if (algorithm) store.algorithm = $('algorithm').value = algorithm;
+  await chrome.storage.local.set({ loaded, profile, files, ...(algorithm && { algorithm }) });
+  showProfile();
+}
+
+const summary = (profile, path, algorithm) => `Loaded ${profile.personal_info.full_name || 'an unnamed profile'}: ` +
+  `${profile.work_experience?.length || 0} jobs from ${path}${algorithm ? ` (encrypted, ${algorithm})` : ''}.`;
+
+async function loadLocal() {
+  if (!handle) throw new Error('Choose a file, or create one, first.');
+  await allowAccess(handle);
+  let text = await readText(handle), created = false;
+  if (text === null || !text.trim()) {
+    text = await seal(emptyProfile(), { key: store.key, algorithm: $('algorithm').value });
+    await writeText(handle, text);
+    created = true;
+  }
+  const result = await openProfile(text, store.key, handle.name);
+  await adopt({ mode: 'local', path: handle.name }, result, []);
+  say(created ? `Created an empty ${result.algorithm ? 'encrypted ' : ''}profile in ${handle.name}. Fill in your details, then load it again.`
+    : summary(result.profile, handle.name, result.algorithm));
+}
+
+async function loadRemote() {
+  const source = parseSource($('source').value);
+  let result, note = '';
   try {
-    const source = parseSource($('source').value);
-    const { profile, path, algorithm } = await fetchProfile(source, { path: store.profilePath, key: store.key });
-    const files = await listGenerated(source);
-    Object.assign(store, { source: $('source').value.trim(), profile, profileFile: path, files });
-    if (algorithm) { store.algorithm = $('algorithm').value = algorithm; }
-    await chrome.storage.local.set({ source: store.source, profile, profileFile: path, files, ...(algorithm && { algorithm }) });
-    showProfile();
-    say(`Loaded ${profile.personal_info.full_name}: ${profile.work_experience?.length || 0} jobs from ${path}` +
-      (algorithm ? ` (encrypted, ${algorithm}).` : '.'));
-  } catch (e) { say(e.message); }
-};
+    result = await fetchProfile(source, { path: store.profilePath, key: store.key });
+  } catch (e) {
+    if (!e.missing) throw e;
+    const path = e.path || DEFAULT_NAME;
+    result = { ...await createProfile(store.token, source, path, { key: store.key, algorithm: $('algorithm').value }), path };
+    note = result.created ? `\n${path} did not exist. Merge this pull request to create it: ${result.url}`
+      : result.pending ? `\n${path} is waiting in this pull request: ${result.url}` : '';
+  }
+  await adopt({ mode: 'remote', source: $('source').value.trim(), path: result.path }, result, await listGenerated(source));
+  say(summary(result.profile, result.path, result.algorithm) + note);
+}
+
+async function load() {
+  say('Loading…');
+  $('load').disabled = true;
+  try { await (store.mode === 'local' ? loadLocal() : loadRemote()); } catch (e) { say(e.message); }
+  $('load').disabled = false;
+}
+$('load').onclick = load;
+
+/** Open an existing file, or create a new one. */
+async function choose(create) {
+  // A file dialog closes the toolbar popup, so choosing happens on the settings tab.
+  if (!inTab) return chrome.runtime.openOptionsPage();
+  const types = [{ description: 'Profile file', accept: { 'application/json': ['.data', '.crypt', '.json'] } }];
+  try {
+    handle = create ? await window.showSaveFilePicker({ suggestedName: DEFAULT_NAME, types })
+      : (await window.showOpenFilePicker({ types }))[0];
+  } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
+  await saveHandle(handle);
+  showMode();
+  // "Create" hands back an empty file, which loading then fills with an empty profile.
+  await load();
+}
+$('openFile').onclick = () => choose(false);
+$('createFile').onclick = () => choose(true);
 
 $('review').onclick = async () => {
   try {
@@ -217,8 +296,22 @@ async function downloadJson(name, data) {
   return filename;
 }
 
+async function updateLocal(picked) {
+  const text = await readText(handle);
+  if (text === null) throw new Error(`${handle.name} is gone. Press Load profile in Settings to create it again.`);
+  const result = await addAnswers(text, picked, { key: store.key, algorithm: $('algorithm').value });
+  if (!result.added) return 'Profile file: nothing to add.';
+  await writeText(handle, result.text);
+  store.profile = JSON.parse(result.plain);
+  await chrome.storage.local.set({ profile: store.profile });
+  return `Added ${result.added} answer(s) to ${handle.name}.`;
+}
+
 $('keep').onclick = async () => {
   $('keep').disabled = true;
+  // Ask for file access first, while Chrome still counts this as your click.
+  let denied;
+  if (store.updatePr && !src && handle) await allowAccess(handle).catch(e => { denied = e; });
   const picked = found.filter(i => i.tick.checked);
   const done = [], failed = [];
   const attempt = async (name, fn) => { try { done.push(await fn()); } catch (e) { failed.push(`${name}: ${e.message}`); } };
@@ -236,9 +329,13 @@ $('keep').onclick = async () => {
   });
   if (['profile', 'both'].includes(mode) && picked.length) await attempt('Profile data', async () =>
     `Downloaded ${await downloadJson('profile_additions', profileAdditions(picked))}.`);
-  if (store.updatePr && picked.length) await attempt('Pull request', async () => {
+  if (store.updatePr && picked.length && !src) await attempt('Profile file', async () => {
+    if (denied) throw denied;
+    return updateLocal(picked);
+  });
+  if (store.updatePr && picked.length && src) await attempt('Pull request', async () => {
     const { added, withheld, url } = await proposeUpdate(store.token, src, picked, { key: store.key, algorithm: $('algorithm').value });
-    const held = withheld ? ` ${withheld} private answer(s) left out because the file is not encrypted.` : '';
+    const held = withheld ? ` ${withheld} private answer(s) left out because no encryption key is set.` : '';
     return (added ? `Pull request with ${added} answer(s): ${url || ''}` : 'Pull request: nothing to add.') + held;
   });
 
