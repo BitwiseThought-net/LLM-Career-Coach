@@ -15,12 +15,6 @@ Profile Autofill fills job application forms from your own profile file. It neve
 
 ## Set up
 
-### Install
-1. Clone or download the [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach) repository.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `browser-extension` folder.
-4. Pin the extension, so its icon stays in the toolbar.
-
 ### First run
 1. Click the extension icon. Read what it handles and press **I agree**.
 2. Choose a passphrase of at least 10 characters and press **Set passphrase**.
