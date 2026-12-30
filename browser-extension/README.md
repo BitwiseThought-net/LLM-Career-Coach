@@ -41,8 +41,13 @@ Choose one of two in Settings:
 
 **Encryption** settings apply to both. Encrypted files use the format of `profile_crypt.py`; enter
 the same key as your `PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector
-sets it for what the extension writes. With a key, anything the extension writes to the profile
-file is encrypted, even if the file was plain before.
+sets it for what the extension writes.
+
+**Encrypt the profile data file** is ticked by default: with a key, anything the extension writes to
+the profile file is encrypted, even if the file was plain before. Untick it to write plain text. A
+local encrypted file becomes plain at the next write. A repo file that is already encrypted stays
+encrypted, so that your data is never published by accident; to decrypt it, use
+`tools/profile-crypt.sh decrypt`. Downloads are encrypted whenever a key is set.
 
 ## Saving what you type
 Press **Fill this page**, type the rest, then **Review typed answers** before you submit. Tick
@@ -51,9 +56,11 @@ what to keep and press **Save ticked answers**. What happens then depends on Set
 - **Remember them on this device** (on by default).
 - **Add new answers to the profile file** (off by default). Answers go in an
   `application_answers` section that the generator never sends to a model. A local file is written
-  directly. A repo file is changed by pull request, never on the default branch. **Without a key
-  the repo file is public plain text, so salary, address, contact details, work authorization and
-  similar answers are left out of it.**
+  directly. A repo file is changed by pull request, never on the default branch.
+- **Include private answers in pull requests**: salary, address, contact details, work
+  authorization and similar answers. Until you choose, it is ticked when the file is written
+  encrypted and unticked when it is plain. **In a plain file in a public repo, anyone can read
+  them, and they stay in its history.**
 - **Download the new data** (nothing by default): application data (every field you typed on the
   page), profile data (the ticked answers, shaped like `profile.json`), or both. Downloads are
   `.crypt` files when a key is set, else `.json`.

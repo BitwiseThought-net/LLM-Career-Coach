@@ -33,10 +33,11 @@ function currentValues(letter = '') {
 }
 
 async function init() {
-  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'updatePr', 'token', 'remember',
+  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'encrypt', 'includePrivate', 'updatePr', 'token', 'remember',
     'download', 'profile', 'profileFile', 'files', 'extras', 'variant', 'answers']);
   store.remember ??= true;
   store.mode ??= 'remote';
+  store.encrypt ??= true;
   // Profiles loaded before there was a choice all came from a repository.
   if (!store.loaded && store.profile) store.loaded = { mode: 'remote', source: store.source, path: store.profileFile || 'profile.json' };
   inTab = !!await chrome.tabs.getCurrent();
@@ -67,6 +68,15 @@ function showMode() {
   $('localBox').hidden = !local;
   $('remoteBox').hidden = local;
   $('fileName').textContent = handle ? `Chosen: ${handle.name}` : 'No file chosen.';
+  $('plainNote').hidden = store.encrypt;
+  $('plainNote').textContent = local ? 'The file is written as plain text the next time the extension writes to it.'
+    : 'New and plain repo files are written as plain text, which anyone can read. A repo file that is already encrypted stays encrypted.';
+  // Until you choose, private answers go only into encrypted files.
+  const including = store.includePrivate ?? !!(store.encrypt && store.key);
+  $('privateBox').hidden = local;
+  $('includePrivate').checked = including;
+  $('privateNote').textContent = including && !(store.encrypt && store.key)
+    ? 'Without encryption, anyone can read these in your public repo, and they stay in its history.' : '';
   $('updateText').textContent = local ? 'Add new answers to the local profile file' : 'Add new answers to the repo profile file, by pull request';
 }
 
@@ -80,15 +90,15 @@ function renderSettings() {
   showMode();
   for (const id of ['source', 'profilePath', 'key', 'token']) {
     $(id).value = store[id] || '';
-    $(id).oninput = () => keep(id, $(id).value.trim());
+    $(id).oninput = () => { keep(id, $(id).value.trim()); showMode(); };
   }
   $('algorithm').replaceChildren(...ALGORITHMS.map(a => new Option(a, a)));
   $('algorithm').value = store.algorithm || ALGORITHMS[0];
   $('download').value = store.download || 'none';
   for (const id of ['algorithm', 'download']) $(id).onchange = () => keep(id, $(id).value);
-  for (const id of ['updatePr', 'remember']) {
+  for (const id of ['encrypt', 'updatePr', 'includePrivate', 'remember']) {
     $(id).checked = !!store[id];
-    $(id).onchange = () => keep(id, $(id).checked);
+    $(id).onchange = () => { keep(id, $(id).checked); showMode(); };
   }
   $('extras').replaceChildren(...EXTRAS.map(([key, text, options]) => {
     const input = el(options ? 'select' : 'input', { id: `x-${key}` });
@@ -189,6 +199,9 @@ $('undo').onclick = async () => {
   } catch (e) { $('status').textContent = e.message; }
 };
 
+/** How the profile file is to be written. */
+const writeOptions = () => ({ key: store.key, algorithm: $('algorithm').value, encrypt: store.encrypt });
+
 const say = t => { $('loadStatus').textContent = t; };
 
 /** Stores a freshly read profile and shows it. */
@@ -207,7 +220,7 @@ async function loadLocal() {
   await allowAccess(handle);
   let text = await readText(handle), created = false;
   if (text === null || !text.trim()) {
-    text = await seal(emptyProfile(), { key: store.key, algorithm: $('algorithm').value });
+    text = await seal(emptyProfile(), writeOptions());
     await writeText(handle, text);
     created = true;
   }
@@ -225,7 +238,7 @@ async function loadRemote() {
   } catch (e) {
     if (!e.missing) throw e;
     const path = e.path || DEFAULT_NAME;
-    result = { ...await createProfile(store.token, source, path, { key: store.key, algorithm: $('algorithm').value }), path };
+    result = { ...await createProfile(store.token, source, path, writeOptions()), path };
     note = result.created ? `\n${path} did not exist. Merge this pull request to create it: ${result.url}`
       : result.pending ? `\n${path} is waiting in this pull request: ${result.url}` : '';
   }
@@ -299,7 +312,7 @@ async function downloadJson(name, data) {
 async function updateLocal(picked) {
   const text = await readText(handle);
   if (text === null) throw new Error(`${handle.name} is gone. Press Load profile in Settings to create it again.`);
-  const result = await addAnswers(text, picked, { key: store.key, algorithm: $('algorithm').value });
+  const result = await addAnswers(text, picked, writeOptions());
   if (!result.added) return 'Profile file: nothing to add.';
   await writeText(handle, result.text);
   store.profile = JSON.parse(result.plain);
@@ -334,8 +347,8 @@ $('keep').onclick = async () => {
     return updateLocal(picked);
   });
   if (store.updatePr && picked.length && src) await attempt('Pull request', async () => {
-    const { added, withheld, url } = await proposeUpdate(store.token, src, picked, { key: store.key, algorithm: $('algorithm').value });
-    const held = withheld ? ` ${withheld} private answer(s) left out because no encryption key is set.` : '';
+    const { added, withheld, url } = await proposeUpdate(store.token, src, picked, { ...writeOptions(), includePrivate: store.includePrivate });
+    const held = withheld ? ` ${withheld} private answer(s) left out. To include them, tick “Include private answers” under Settings.` : '';
     return (added ? `Pull request with ${added} answer(s): ${url || ''}` : 'Pull request: nothing to add.') + held;
   });
 

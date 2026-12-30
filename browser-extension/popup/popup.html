@@ -39,9 +39,11 @@
 
   <fieldset>
     <legend>Encryption (local and remote files)</legend>
+    <label class="row"><input type="checkbox" id="encrypt"> Encrypt the profile data file</label>
     <label>Algorithm <select id="algorithm"></select></label>
     <label>Key <input id="key" type="password" autocomplete="off"></label>
-    <p class="muted">With a key, the profile file and downloads are written encrypted. Without one they are plain text.</p>
+    <p class="muted">The key is needed to read an encrypted file, and to write one. Downloads are encrypted whenever a key is set.</p>
+    <p id="plainNote" class="muted" hidden></p>
   </fieldset>
 
   <button id="load" class="wide">Load profile</button>
@@ -50,6 +52,10 @@
   <fieldset>
     <legend>When you save typed answers</legend>
     <label class="row"><input type="checkbox" id="updatePr"> <span id="updateText"></span></label>
+    <div id="privateBox">
+      <label class="row"><input type="checkbox" id="includePrivate"> Include private answers (salary, address, contact details, work authorization…) in pull requests</label>
+      <p id="privateNote" class="muted"></p>
+    </div>
     <label class="row"><input type="checkbox" id="remember"> Remember them on this device</label>
     <label>Download the new data <select id="download">
       <option value="none">Nothing</option>

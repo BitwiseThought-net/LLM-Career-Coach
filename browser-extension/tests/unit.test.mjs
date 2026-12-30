@@ -164,3 +164,25 @@ test('an empty profile is created, encrypted when a key is set, and answers can 
   const sealed = await addAnswers(plainFile, [item], { key, isPublic: true }); // a key encrypts it
   assert.equal((await openProfile(sealed.text, key, 'p')).profile.application_answers.answers.salary.value, '1');
 });
+
+test('with encryption unticked, files are written plain but a public encrypted one stays encrypted', async () => {
+  const key = 'a-long-enough-test-key';
+  const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
+  const off = { key, encrypt: false };
+  assert.equal((await openProfile(await seal(emptyProfile(), off), key, 'p')).algorithm, null);
+  const secret = await seal(emptyProfile(), { key });
+  assert.equal((await openProfile((await addAnswers(secret, [item], off)).text, key, 'p')).algorithm, null); // local
+  const kept = await addAnswers(secret, [item], { ...off, isPublic: true });
+  assert.equal((await openProfile(kept.text, key, 'p')).algorithm, 'AES-256-GCM');
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...off, isPublic: true })).withheld, 1);
+});
+
+test('you decide whether private answers go into pull requests', async () => {
+  const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
+  const plain = { isPublic: true };
+  assert.equal((await addAnswers(emptyProfile(), [item], plain)).added, 0);
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, includePrivate: true })).added, 1);
+  const key = 'a-long-enough-test-key';
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key })).added, 1);
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key, includePrivate: false })).withheld, 1);
+});

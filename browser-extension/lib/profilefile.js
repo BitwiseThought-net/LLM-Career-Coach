@@ -3,9 +3,9 @@ import { readEnvelope, decrypt, encrypt } from './crypto.js';
 
 export const DEFAULT_NAME = 'profile.data';
 
-/** A key in Settings means the file is written encrypted. */
-export async function seal(text, { key, algorithm } = {}) {
-  return key ? encrypt(text, key, algorithm || undefined) : text;
+/** The file is written encrypted when there is a key, unless encryption is switched off. */
+export async function seal(text, { key, algorithm, encrypt: wanted = true } = {}) {
+  return key && wanted ? encrypt(text, key, algorithm || undefined) : text;
 }
 
 export const emptyProfile = () => JSON.stringify({
