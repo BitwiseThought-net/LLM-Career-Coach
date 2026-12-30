@@ -56,9 +56,11 @@ what to keep and press **Save ticked answers**. What happens then depends on Set
 - **Remember them on this device** (on by default).
 - **Add new answers to the profile file** (off by default). Answers go in an
   `application_answers` section that the generator never sends to a model. A local file is written
-  directly. A repo file is changed by pull request, never on the default branch. **Without a key
-  the repo file is public plain text, so salary, address, contact details, work authorization and
-  similar answers are left out of it.**
+  directly. A repo file is changed by pull request, never on the default branch.
+- **Include private answers in pull requests**: salary, address, contact details, work
+  authorization and similar answers. Until you choose, it is ticked when the file is written
+  encrypted and unticked when it is plain. **In a plain file in a public repo, anyone can read
+  them, and they stay in its history.**
 - **Download the new data** (nothing by default): application data (every field you typed on the
   page), profile data (the ticked answers, shaped like `profile.json`), or both. Downloads are
   `.crypt` files when a key is set, else `.json`.

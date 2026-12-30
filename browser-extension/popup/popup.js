@@ -33,7 +33,7 @@ function currentValues(letter = '') {
 }
 
 async function init() {
-  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'encrypt', 'updatePr', 'token', 'remember',
+  store = await chrome.storage.local.get(['mode', 'loaded', 'source', 'profilePath', 'algorithm', 'key', 'encrypt', 'includePrivate', 'updatePr', 'token', 'remember',
     'download', 'profile', 'profileFile', 'files', 'extras', 'variant', 'answers']);
   store.remember ??= true;
   store.mode ??= 'remote';
@@ -71,6 +71,12 @@ function showMode() {
   $('plainNote').hidden = store.encrypt;
   $('plainNote').textContent = local ? 'The file is written as plain text the next time the extension writes to it.'
     : 'New and plain repo files are written as plain text, which anyone can read. A repo file that is already encrypted stays encrypted.';
+  // Until you choose, private answers go only into encrypted files.
+  const including = store.includePrivate ?? !!(store.encrypt && store.key);
+  $('privateBox').hidden = local;
+  $('includePrivate').checked = including;
+  $('privateNote').textContent = including && !(store.encrypt && store.key)
+    ? 'Without encryption, anyone can read these in your public repo, and they stay in its history.' : '';
   $('updateText').textContent = local ? 'Add new answers to the local profile file' : 'Add new answers to the repo profile file, by pull request';
 }
 
@@ -84,13 +90,13 @@ function renderSettings() {
   showMode();
   for (const id of ['source', 'profilePath', 'key', 'token']) {
     $(id).value = store[id] || '';
-    $(id).oninput = () => keep(id, $(id).value.trim());
+    $(id).oninput = () => { keep(id, $(id).value.trim()); showMode(); };
   }
   $('algorithm').replaceChildren(...ALGORITHMS.map(a => new Option(a, a)));
   $('algorithm').value = store.algorithm || ALGORITHMS[0];
   $('download').value = store.download || 'none';
   for (const id of ['algorithm', 'download']) $(id).onchange = () => keep(id, $(id).value);
-  for (const id of ['encrypt', 'updatePr', 'remember']) {
+  for (const id of ['encrypt', 'updatePr', 'includePrivate', 'remember']) {
     $(id).checked = !!store[id];
     $(id).onchange = () => { keep(id, $(id).checked); showMode(); };
   }
@@ -341,8 +347,8 @@ $('keep').onclick = async () => {
     return updateLocal(picked);
   });
   if (store.updatePr && picked.length && src) await attempt('Pull request', async () => {
-    const { added, withheld, url } = await proposeUpdate(store.token, src, picked, writeOptions());
-    const held = withheld ? ` ${withheld} private answer(s) left out because the file is not encrypted.` : '';
+    const { added, withheld, url } = await proposeUpdate(store.token, src, picked, { ...writeOptions(), includePrivate: store.includePrivate });
+    const held = withheld ? ` ${withheld} private answer(s) left out. To include them, tick “Include private answers” under Settings.` : '';
     return (added ? `Pull request with ${added} answer(s): ${url || ''}` : 'Pull request: nothing to add.') + held;
   });
 

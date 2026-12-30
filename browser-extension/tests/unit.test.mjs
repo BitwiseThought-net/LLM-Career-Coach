@@ -176,3 +176,13 @@ test('with encryption unticked, files are written plain but a public encrypted o
   assert.equal((await openProfile(kept.text, key, 'p')).algorithm, 'AES-256-GCM');
   assert.equal((await addAnswers(emptyProfile(), [item], { ...off, isPublic: true })).withheld, 1);
 });
+
+test('you decide whether private answers go into pull requests', async () => {
+  const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
+  const plain = { isPublic: true };
+  assert.equal((await addAnswers(emptyProfile(), [item], plain)).added, 0);
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, includePrivate: true })).added, 1);
+  const key = 'a-long-enough-test-key';
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key })).added, 1);
+  assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key, includePrivate: false })).withheld, 1);
+});

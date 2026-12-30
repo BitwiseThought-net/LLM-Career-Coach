@@ -73,12 +73,13 @@ export function setTopLevel(text, key, value) {
 
 /** Adds answers to the text of a profile file. Reading an encrypted file needs the key.
  * `encrypt: false` writes plain text, except that an encrypted file in a public repository stays
- * encrypted. `isPublic`: an unencrypted result never receives answers marked private. */
-export async function addAnswers(fileText, items, { key, algorithm, isPublic, encrypt = true } = {}) {
+ * encrypted. `isPublic`: the file goes to a public repository, so `includePrivate` says whether
+ * answers marked private go in too; left unset, only when the result is encrypted. */
+export async function addAnswers(fileText, items, { key, algorithm, isPublic, encrypt = true, includePrivate } = {}) {
   const envelope = readEnvelope(fileText);
   const plain = envelope ? await decrypt(fileText, key) : fileText;
   const sealed = !!key && (encrypt || (!!isPublic && !!envelope));
-  const allowed = sealed || !isPublic ? items : items.filter(i => i.category !== 'private');
+  const allowed = !isPublic || (includePrivate ?? sealed) ? items : items.filter(i => i.category !== 'private');
   const section = JSON.parse(plain).application_answers || {
     _note: 'Answers saved from job application forms by the autofill extension. Not used to generate resumes.'
   };
@@ -139,12 +140,12 @@ export async function createProfile(token, src, path, { key, algorithm, encrypt 
 
 /** Adds answers to the profile on a branch and opens (or reuses) a pull request. Never writes to
  * the default branch. The file is written as `addAnswers` describes. */
-export async function proposeUpdate(token, src, items, { key, algorithm, encrypt } = {}) {
+export async function proposeUpdate(token, src, items, { key, algorithm, encrypt, includePrivate } = {}) {
   if (!token) throw new Error('Add a GitHub token in Settings.');
   const work = await workBranch(token, src);
   const file = await readFile(token, src, src.path, work.existing ? work.branch : work.base);
   if (!file) throw new Error(`${src.path} was not found. Press Load profile to create it.`);
-  const { added, withheld, text, encrypted } = await addAnswers(file.text, items, { key, algorithm, encrypt, isPublic: true });
+  const { added, withheld, text, encrypted } = await addAnswers(file.text, items, { key, algorithm, encrypt, includePrivate, isPublic: true });
   if (!added) return { added, withheld, url: work.existing?.html_url };
   const url = await commit(token, src, work, {
     path: src.path, text, sha: file.sha, title: 'Add job application answers to the profile',
