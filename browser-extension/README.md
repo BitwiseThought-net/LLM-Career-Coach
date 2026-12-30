@@ -3,6 +3,8 @@
 A Chrome extension that fills job application forms from a profile file, on this computer or in
 a public GitHub repository (the layout used by [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach)).
 
+For how to use every feature, see [HELP.md](HELP.md).
+
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
