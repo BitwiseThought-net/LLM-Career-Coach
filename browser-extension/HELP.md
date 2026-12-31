@@ -16,9 +16,17 @@ Profile Autofill fills job application forms from your own profile file. It neve
 ## Set up
 
 ### Passphrase
-You enter the passphrase once each time you start Chrome. It cannot be recovered. **I forgot
-it: erase everything** (press twice) deletes what the extension stored, and you set it up again.
-Your profile file itself is not deleted.
+A passphrase encrypts what the extension stores. It is optional.
+
+- **With one:** you enter it once each time you start Chrome. It cannot be recovered. **I forgot
+  it: erase everything** (press twice) deletes what the extension stored, and you set it up again.
+  Your profile file itself is not deleted.
+- **Without one** (**Continue without a passphrase** on first use): you are never asked, and your
+  GitHub token, encryption key, profile and answers are stored unencrypted. Anyone who can read
+  your Chrome profile folder can read them.
+
+Under **Settings**, **Passphrase**, you can set one later or **Stop using a passphrase** (press
+twice). It is not the same thing as the [encryption key](#encryption) for your profile file.
 
 ### The window
 Actions for the page you are on are at the top. **Settings** is below them. Settings are saved
@@ -195,8 +203,9 @@ job. Press **Save answers**. These stay on this device and take priority over th
 ## Privacy and security
 
 - Nothing is read or stored until you press **I agree**.
-- Your token, key, profile, settings and saved answers are encrypted under your passphrase. The
-  one exception is Chrome's reference to your chosen local file.
+- With a [passphrase](#passphrase), your token, key, profile, settings and saved answers are
+  encrypted under it. The one exception is Chrome's reference to your chosen local file. Without
+  one, they are stored unencrypted.
 - **Lock now** forgets the passphrase until you enter it again.
 - **Delete saved answers on this device** (press twice) removes remembered answers and the ones
   you entered under "Answers that are not in your profile".

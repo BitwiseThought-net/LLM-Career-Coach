@@ -1,6 +1,7 @@
-// Everything the extension keeps on disk, encrypted under your passphrase (AES-256-GCM,
+// Everything the extension keeps on disk. Encrypted under your passphrase (AES-256-GCM,
 // PBKDF2-SHA256). The derived key is held in session memory, so you unlock once per
-// browser session. The passphrase itself is never stored.
+// browser session. The passphrase itself is never stored. You may choose to have no
+// passphrase; the data is then stored as it is, unencrypted.
 const ITERATIONS = 600_000;
 export const MIN_PASSPHRASE = 10;
 /** What versions before 3.5.0 stored as plain text. */
@@ -35,20 +36,48 @@ const stored = async () => (await chrome.storage.local.get('vault')).vault;
 const sessionKey = async () => (await chrome.storage.session.get('vaultKey')).vaultKey;
 
 export async function status() {
-  if (!await stored()) return 'new';
-  return await sessionKey() ? 'open' : 'locked';
+  const vault = await stored();
+  if (!vault) return 'new';
+  return vault.plain || await sessionKey() ? 'open' : 'locked';
 }
 
-export async function create(passphrase) {
+export const usesPassphrase = async () => !(await stored())?.plain;
+
+const checkLength = passphrase => {
   if ((passphrase || '').length < MIN_PASSPHRASE) throw new Error(`Use at least ${MIN_PASSPHRASE} characters.`);
-  if (await stored()) throw new Error('A passphrase is already set.');
+};
+
+async function seal(data, passphrase) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const raw = await derive(passphrase, salt);
-  const data = await chrome.storage.local.get(OLD);
   await chrome.storage.local.set({ vault: await box(data, raw, b64(salt)) });
-  await chrome.storage.local.remove(OLD);
   await chrome.storage.session.set({ vaultKey: raw });
 }
+
+/** First use. A passphrase of `null` means you chose to have none. */
+export async function create(passphrase) {
+  if (passphrase !== null) checkLength(passphrase);
+  if (await stored()) throw new Error('The extension is already set up.');
+  const data = await chrome.storage.local.get(OLD);
+  if (passphrase === null) await chrome.storage.local.set({ vault: { plain: data } });
+  else await seal(data, passphrase);
+  await chrome.storage.local.remove(OLD);
+}
+
+/** Starts using a passphrase: encrypts what is stored. */
+export const setPassphrase = passphrase => inTurn(async () => {
+  checkLength(passphrase);
+  const vault = await stored();
+  if (!vault?.plain) throw new Error('A passphrase is already set.');
+  await seal(vault.plain, passphrase);
+});
+
+/** Stops using the passphrase: stores everything unencrypted. Needs an unlocked vault. */
+export const removePassphrase = () => inTurn(async () => {
+  const { data } = await open();
+  await chrome.storage.local.set({ vault: { plain: data } });
+  await chrome.storage.session.remove('vaultKey');
+});
 
 export async function unlock(passphrase) {
   const vault = await stored();
@@ -61,6 +90,7 @@ export const lock = () => chrome.storage.session.remove(['vaultKey', 'pending'])
 
 async function open() {
   const [vault, raw] = [await stored(), await sessionKey()];
+  if (vault?.plain) return { vault, data: vault.plain };
   if (!vault || !raw) throw new Error('Locked. Open the extension and enter your passphrase.');
   return { vault, raw, data: await unbox(vault, raw) };
 }
@@ -70,7 +100,7 @@ export const read = () => inTurn(async () => (await open()).data);
 const change = edit => inTurn(async () => {
   const { vault, raw, data } = await open();
   edit(data);
-  await chrome.storage.local.set({ vault: await box(data, raw, vault.salt) });
+  await chrome.storage.local.set({ vault: vault.plain ? { plain: data } : await box(data, raw, vault.salt) });
 });
 
 export const write = patch => change(data => Object.assign(data, patch));

@@ -12,7 +12,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   const entry = { ...message.entry, host: new URL(sender.url).hostname };
   queue = queue.then(async () => {
     const { pending = [], vaultKey } = await chrome.storage.session.get(['pending', 'vaultKey']);
-    if (!vaultKey) return; // locked
+    const { vault } = await chrome.storage.local.get('vault');
+    if (!vaultKey && !vault?.plain) return; // locked or not set up
     const rest = pending.filter(p => !(p.host === entry.host && p.question === entry.question));
     if (!entry.remove) rest.push(entry);
     await chrome.storage.session.set({ pending: rest.slice(-300) });

@@ -12,7 +12,7 @@
     <li><b>Application pages:</b> when you press Fill or Review, the answers you type or pick on that page.</li>
     <li><b>Secrets you enter:</b> your GitHub token and encryption key.</li>
   </ul>
-  <p>It is stored on this device, encrypted with a passphrase you choose. It is sent only to GitHub, to read your profile file and, when you choose, to change it by pull request. Filled values and attached files go to the job site's page. Nothing goes to the developer, and there are no analytics or ads.</p>
+  <p>It is stored on this device, encrypted with a passphrase you choose, unless you choose not to use one. It is sent only to GitHub, to read your profile file and, when you choose, to change it by pull request. Filled values and attached files go to the job site's page. Nothing goes to the developer, and there are no analytics or ads.</p>
   <button id="agree" class="wide">I agree</button>
   <p class="muted">If you don’t agree, close this window and remove the extension.</p>
 </section>
@@ -24,6 +24,10 @@
     <label id="repeatRow">Repeat it <input id="repeat" type="password" autocomplete="off"></label>
     <button id="unlockButton" class="wide">Unlock</button>
   </form>
+  <div id="skipBox">
+    <button id="skip" class="alt">Continue without a passphrase</button>
+    <p class="muted">Your GitHub token, encryption key, profile and answers are then stored unencrypted. Anyone who can read your Chrome profile folder can read them.</p>
+  </div>
   <button id="forgot" class="alt">I forgot it: erase everything</button>
 </section>
 <p id="gateStatus" role="alert"></p>
@@ -98,8 +102,18 @@
     <button id="saveExtras">Save answers</button>
     <p id="extrasStatus" role="status"></p>
   </details>
+  <fieldset>
+    <legend>Passphrase</legend>
+    <p id="passText" class="muted"></p>
+    <form id="passForm">
+      <label>New passphrase <input id="newPass" type="password" autocomplete="off"></label>
+      <label>Repeat it <input id="newPass2" type="password" autocomplete="off"></label>
+      <button class="alt">Set passphrase</button>
+    </form>
+    <div id="passActions" class="row"><button id="lock" class="alt">Lock now</button><button id="dropPass" class="alt">Stop using a passphrase</button></div>
+    <p id="passStatus" role="status"></p>
+  </fieldset>
   <button id="wipe" class="alt">Delete saved answers on this device</button>
-  <button id="lock" class="alt">Lock now</button>
 </details>
 </div>
 <script type="module" src="popup.js"></script>
