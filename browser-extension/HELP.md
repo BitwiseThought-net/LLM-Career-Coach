@@ -15,46 +15,18 @@ Profile Autofill fills job application forms from your own profile file. It neve
 
 ## Set up
 
-### Passphrase
-A passphrase encrypts what the extension stores. It is optional.
-
-- **With one:** you enter it once each time you start Chrome. It cannot be recovered. **I forgot
-  it: erase everything** (press twice) deletes what the extension stored, and you set it up again.
-  Your profile file itself is not deleted.
-- **Without one** (**Continue without a passphrase** on first use): you are never asked, and your
-  GitHub token, encryption key, profile and answers are stored unencrypted. Anyone who can read
-  your Chrome profile folder can read them.
-
-Under **Settings**, **Passphrase**, you can set one later or **Stop using a passphrase** (press
-twice). It is not the same thing as the [encryption key](#encryption) for your profile file.
-
 ### The window
 Actions for the page you are on are at the top. **Settings** is below them. Settings are saved
 as you type. To open them in a full tab, right-click the icon and choose **Options**.
 
 The line at the top shows who and what is loaded, for example
-`Your Name · you/you/profile.data` or `Your Name · local file profile.data`. It shows the
-profile that is loaded, which changes only when you load another.
+`Your Name · you/you/profile.data`. It shows the profile that is loaded, which changes only when
+you load another.
 
 ## Your profile file
 
-Under **Settings**, choose one.
+Your profile is a file in a public GitHub repository. Set it under **Settings**, **Profile file**:
 
-### Local profile file
-- **Open existing file…** picks the profile you already have.
-- **Create new file…** makes a new one. If you pick an existing file here, its contents are
-  replaced.
-
-From the toolbar window these buttons first open Settings in a tab; press the button again
-there. Chrome does not give extensions folder paths, so only the file's name is shown.
-
-If the chosen file is empty or missing, **Load profile** writes an empty profile to it. If it
-cannot be recreated, use **Create new file…**. After a restart Chrome may ask you to allow
-access to the file again; choose to allow it on every visit.
-
-Resume and cover letter PDFs are not attached with a local file.
-
-### Remote repo profile file
 | Setting | What to enter |
 |---|---|
 | Public repo with your profile | `you/you`, or the repository's GitHub URL, or a link to the file |
@@ -99,8 +71,7 @@ The file is JSON. A new one is empty, so add your details, for example:
 
 ## Encryption
 
-These settings are about your **profile file** and downloads. They are separate from the
-passphrase, which protects what the extension stores.
+These settings are about your **profile file** and downloads.
 
 **Encrypt the profile data file** (ticked by default) shows:
 - **Algorithm:** `AES-256-GCM` (default), `AES-128-GCM` or `AES-256-CBC-HMAC-SHA256`. Loading an
@@ -130,11 +101,12 @@ afterwards and never commit it.
 
 1. Open the application page and click the icon.
 2. Choose a **Resume variant**.
-3. Tick or untick **Attach resume and cover letter PDFs** (remote repo only).
+3. Tick or untick **Attach resume and cover letter PDFs**.
 4. Press **Fill this page**.
 5. Check every filled field. They are outlined in amber.
 
-On a form with several steps, press **Fill this page** on each step.
+On a form with several steps, press **Fill this page** on each step. To keep your answers, review and
+save them before you move to the next step.
 
 ### Resume variants
 `GENERIC` is always there. The others come from your data: folders under `generated/` in your
@@ -167,9 +139,9 @@ documents, so check that they suit the job.
 
 The extension can learn the answers that are not in your profile yet.
 
-1. Press **Fill this page**. Do this first, so later picks on custom controls are noticed.
+1. Press **Fill this page**.
 2. Answer the remaining questions.
-3. Before you submit, press **Review typed answers**.
+3. Before you submit or go to the next step, press **Review typed answers**.
 4. Untick anything you do not want kept, and press **Save ticked answers**.
 
 Text, drop-down, radio and checkbox answers are read. A group of checkboxes is saved as one
@@ -181,7 +153,7 @@ Set this under **When you save typed answers**:
 
 | Setting | Effect |
 |---|---|
-| Add new answers to the profile file | Off by default. A local file is written directly. A repo file is changed by pull request, never on the default branch |
+| Add new answers to the profile file | Off by default. The file is changed by pull request, never on the default branch |
 | Include private answers… in pull requests | Salary, address, contact details, work authorization and similar. Ticked at first for encrypted files, unticked for plain ones |
 | Remember them on this device | On by default. They are filled in next time |
 | Download the new data | Nothing (default), application data, profile data or both |
@@ -202,16 +174,16 @@ job. Press **Save answers**. These stay on this device and take priority over th
 
 ## Privacy and security
 
+- Answers on a page are read only when you press **Review typed answers**, and saved only if you
+  press **Save ticked answers**. Anything not saved is discarded when you leave the page.
 - Nothing is read or stored until you press **I agree**.
-- With a [passphrase](#passphrase), your token, key, profile, settings and saved answers are
-  encrypted under it. The one exception is Chrome's reference to your chosen local file. Without
-  one, they are stored unencrypted.
-- **Lock now** forgets the passphrase until you enter it again.
+- Your token, key, profile, settings and saved answers are stored in your Chrome profile on this
+  device, unencrypted. Anyone who can read that folder can read them.
 - **Delete saved answers on this device** (press twice) removes remembered answers and the ones
   you entered under "Answers that are not in your profile".
 - Data goes only to GitHub, to read your profile file and, when you choose, to change it. Filled
   values and attached files go to the job site's page. There are no analytics or ads.
-- Downloads and a local profile file are ordinary files: they are protected only if encrypted.
+- Downloads are ordinary files: they are protected only if encrypted.
 
 ## Troubleshooting
 

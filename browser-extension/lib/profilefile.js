@@ -1,4 +1,4 @@
-// What goes into a profile file, local or remote.
+// What goes into a profile file.
 import { readEnvelope, decrypt, encrypt } from './crypto.js';
 
 export const DEFAULT_NAME = 'profile.data';

@@ -1,6 +1,6 @@
 # Profile Autofill for Job Applications
 
-A Chrome extension that fills job application forms from a profile file, on this computer or in
+A Chrome extension that fills job application forms from a profile file in
 a public GitHub repository (the layout used by [LLM-Career-Coach](https://github.com/BitwiseThought-net/LLM-Career-Coach)).
 
 For how to use every feature, see [HELP.md](HELP.md).
@@ -8,9 +8,9 @@ For how to use every feature, see [HELP.md](HELP.md).
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
-3. Left-click the extension icon. Read what it collects, press **I agree** and choose a passphrase (or continue without one)
+3. Left-click the extension icon. Read what it collects, and press **I agree**
    (see **Privacy and security**).
-4. Under **Settings**, choose your profile file (below), enter the
+4. Under **Settings**, enter your repository, and the
    key if you use encryption, then click **Load profile**.
 
 The page actions are at the top of the popup; settings are below them.
@@ -19,7 +19,8 @@ The page actions are at the top of the popup; settings are below them.
 Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) and press
 **Fill this page**. Filled fields are outlined in amber. **Undo** clears them.
 
-- It never presses Submit or Next. On multi-step forms, press Fill again on each step.
+- It never presses Submit or Next. On multi-step forms, press Fill again on each step, and review
+  your answers before moving on.
 - It does not overwrite a field that already has a value.
 - It never fills passwords, government IDs, date of birth, demographic or criminal history
   questions, signatures, or reference and emergency contacts.
@@ -28,29 +29,19 @@ Open an application page, click the icon, choose a variant (GENERIC, SDE, SDET) 
 - Profile data is cached. Press **Load profile** again after your repo changes.
 
 ## The profile file
-Choose one of two in Settings:
+Enter the repository and, if you like, the file path (otherwise `profile.data`, `profile.crypt` or
+`profile.json`). If the file is not there, **Load profile** opens a pull request that creates an
+empty one (`profile.data` unless you gave a path). This needs a token; the file is on the default
+branch once you merge.
 
-- **Local profile file.** **Open existing file…** or **Create new file…**. The file dialog needs a
-  tab, so from the popup these buttons first open Settings in one. Chrome does not give extensions
-  file paths, so you pick the file instead of typing its path, and only its name is shown. Chrome
-  may ask you to allow access again after a restart; choose to allow it on every visit. If the
-  file is empty or missing, an empty profile is written to it. **Create new file…** replaces the
-  contents of a file you pick, so use **Open existing file…** for your current profile. If a
-  missing file cannot be recreated, use
-  **Create new file…**. Resume and cover letter PDFs are not attached in this mode.
-- **Remote repo profile file.** Enter the repository and, if you like, the file path (otherwise
-  `profile.data`, `profile.crypt` or `profile.json`). If the file is not there, **Load profile**
-  opens a pull request that creates an empty one (`profile.data` unless you gave a path). This
-  needs a token; the file is on the default branch once you merge.
-
-**Encryption** settings apply to both. Encrypted files use the format of `profile_crypt.py`; enter
+Encrypted files use the format of `profile_crypt.py`; enter
 the same key as your `PROFILE_ENCRYPT_KEY`. The algorithm is read from the file, and the selector
 sets it for what the extension writes.
 
 **Encrypt the profile data file** is ticked by default: with a key, anything the extension writes to
 the profile file is encrypted, even if the file was plain before, and so are downloads. Untick it
 to write plain text; the algorithm and key fields are then hidden. An encrypted file becomes plain
-at the next write. **For a repo file that means your profile is published, and stays in the
+at the next write. **That means your profile is published, and stays in the
 repo's history.** To load an encrypted file, the box must be ticked and the key entered.
 
 ## Saving what you type
@@ -59,8 +50,7 @@ what to keep and press **Save ticked answers**. What happens then depends on Set
 
 - **Remember them on this device** (on by default).
 - **Add new answers to the profile file** (off by default). Answers go in an
-  `application_answers` section that the generator never sends to a model. A local file is written
-  directly. A repo file is changed by pull request, never on the default branch.
+  `application_answers` section that the generator never sends to a model. The file is changed by pull request, never on the default branch.
 - **Include private answers in pull requests**: salary, address, contact details, work
   authorization and similar answers. Until you choose, it is ticked when the file is written
   encrypted and unticked when it is plain. **In a plain file in a public repo, anyone can read
@@ -76,8 +66,7 @@ birth, demographic questions, consent and agreement boxes, and references are ne
 **What is read:** text fields, text areas and rich text boxes, drop-downs (single, multiple and
 custom), radio buttons, checkboxes and switches. A group of checkboxes is saved as one answer.
 Saved answers are filled back into everything except custom drop-downs and rich text boxes, which
-are listed under "Fill these yourself". On custom widgets, press **Fill this page** before you
-answer so that your clicks are noticed.
+are listed under "Fill these yourself".
 
 ## What needs your hand
 - Custom dropdowns and type-ahead boxes (common on Workday, Ashby, new Greenhouse forms).
@@ -87,13 +76,11 @@ answer so that your clicks are noticed.
 - Anything listed under "Fill these yourself". The popup also has copy buttons for every value.
 
 ## Privacy and security
-Nothing is read or collected until you press **I agree**. The passphrase is optional; without one,
-what the extension stores is not encrypted. With one, everything stored (token, key, profile,
-settings and saved answers) is encrypted with AES-256-GCM under your passphrase (PBKDF2-SHA256,
-600,000 rounds); the one exception is Chrome's reference to your chosen local file. You enter it once per browser session; **Lock now** forgets it sooner. The
-passphrase is not stored and cannot be recovered: **I forgot it** erases everything. Answers typed
-on earlier steps of a form are held in memory only. Downloads and a local profile file are
-separate files, protected only if you encrypt them.
+Nothing is read or collected until you press **I agree**. The token, key, profile, settings and
+saved answers are stored unencrypted in your Chrome profile, so use this only on a computer you
+trust. Answers on a page are read only
+when you press **Review typed answers**, and anything not saved is discarded when you leave it. Downloads
+are separate files, protected only if you encrypt them.
 
 ## Permissions
 `activeTab` and `scripting` (act on the current tab only when you click), `storage`, and access to
