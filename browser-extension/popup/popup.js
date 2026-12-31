@@ -394,8 +394,9 @@ async function gate() {
     : 'Enter your passphrase.';
   $('unlockButton').textContent = state === 'new' ? 'Set passphrase' : 'Unlock';
   $('forgot').hidden = state !== 'locked';
+  $('skipBox').hidden = state !== 'new';
   if (state === 'locked' || state === 'new') $('passphrase').focus();
-  if (state === 'open') await init();
+  if (state === 'open') { await showPassphrase(); await init(); }
 }
 
 $('agree').onclick = async () => { await chrome.storage.local.set({ consent: 1 }); await gate(); };
@@ -414,6 +415,40 @@ $('unlockForm').onsubmit = async e => {
     await gate();
   } catch (error) { gateSay(error); }
   $('unlockButton').disabled = false;
+};
+
+$('skip').onclick = async () => {
+  try { await vault.create(null); await gate(); } catch (error) { gateSay(error); }
+};
+
+async function showPassphrase() {
+  const used = await vault.usesPassphrase();
+  $('passText').textContent = used ? 'What this extension stores is encrypted with your passphrase.'
+    : 'No passphrase: your token, key, profile and answers are stored unencrypted on this device.';
+  $('passForm').hidden = used;
+  $('passActions').hidden = !used;
+  $('dropPass').textContent = 'Stop using a passphrase';
+  delete $('dropPass').dataset.sure;
+}
+
+$('passForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    if ($('newPass').value !== $('newPass2').value) throw new Error('The two passphrases differ.');
+    await vault.setPassphrase($('newPass').value);
+    $('newPass').value = $('newPass2').value = '';
+    await showPassphrase();
+    $('passStatus').textContent = 'Passphrase set.';
+  } catch (error) { $('passStatus').textContent = error.message; }
+};
+
+$('dropPass').onclick = async () => {
+  if ($('dropPass').dataset.sure !== 'yes') { $('dropPass').dataset.sure = 'yes'; $('dropPass').textContent = 'Click again to store unencrypted'; return; }
+  try {
+    await vault.removePassphrase();
+    await showPassphrase();
+    $('passStatus').textContent = 'Passphrase removed.';
+  } catch (error) { $('passStatus').textContent = error.message; }
 };
 
 $('lock').onclick = async () => { await vault.lock(); location.reload(); };

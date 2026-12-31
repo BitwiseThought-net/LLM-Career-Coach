@@ -219,3 +219,29 @@ test('the vault keeps only ciphertext on disk and needs the passphrase', async (
   assert.deepEqual([await vault.status(), Object.keys(session.data)], ['new', []]);
   delete globalThis.chrome;
 });
+
+test('the passphrase is optional and can be added or removed later', async () => {
+  const area = () => {
+    const data = {};
+    return {
+      data,
+      get: async keys => Object.fromEntries([keys].flat().filter(k => k in data).map(k => [k, structuredClone(data[k])])),
+      set: async patch => { Object.assign(data, structuredClone(patch)); },
+      remove: async keys => { for (const k of [keys].flat()) delete data[k]; },
+      clear: async () => { for (const k of Object.keys(data)) delete data[k]; }
+    };
+  };
+  globalThis.chrome = { storage: { local: area(), session: area() } };
+  await vault.create(null);
+  await vault.write({ token: 'visible-token' });
+  assert.deepEqual([await vault.status(), await vault.usesPassphrase()], ['open', false]);
+  await vault.setPassphrase('a passphrase');
+  assert.doesNotMatch(JSON.stringify(chrome.storage.local.data), /visible-token/);
+  await vault.lock();
+  assert.equal(await vault.status(), 'locked');
+  await assert.rejects(vault.removePassphrase(), /Locked/);
+  await vault.unlock('a passphrase');
+  await vault.removePassphrase();
+  assert.deepEqual([await vault.status(), (await vault.read()).token], ['open', 'visible-token']);
+  delete globalThis.chrome;
+});

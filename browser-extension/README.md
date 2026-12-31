@@ -8,7 +8,7 @@ For how to use every feature, see [HELP.md](HELP.md).
 ## Install
 1. Clone this repository (or copy this folder somewhere permanent).
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the `browser-extension` folder.
-3. Left-click the extension icon. Read what it collects, press **I agree** and choose a passphrase
+3. Left-click the extension icon. Read what it collects, press **I agree** and choose a passphrase (or continue without one)
    (see **Privacy and security**).
 4. Under **Settings**, choose your profile file (below), enter the
    key if you use encryption, then click **Load profile**.
@@ -87,7 +87,8 @@ answer so that your clicks are noticed.
 - Anything listed under "Fill these yourself". The popup also has copy buttons for every value.
 
 ## Privacy and security
-Nothing is read or collected until you press **I agree**. Everything stored (token, key, profile,
+Nothing is read or collected until you press **I agree**. The passphrase is optional; without one,
+what the extension stores is not encrypted. With one, everything stored (token, key, profile,
 settings and saved answers) is encrypted with AES-256-GCM under your passphrase (PBKDF2-SHA256,
 600,000 rounds); the one exception is Chrome's reference to your chosen local file. You enter it once per browser session; **Lock now** forgets it sooner. The
 passphrase is not stored and cannot be recovered: **I forgot it** erases everything. Answers typed
