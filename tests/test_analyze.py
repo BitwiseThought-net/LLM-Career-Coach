@@ -45,6 +45,10 @@ class TestBuildJobFitContext:
 
 
 class TestResolveJobDescription:
+    @pytest.fixture(autouse=True)
+    def _no_real_chrome(self, monkeypatch):
+        monkeypatch.setattr(generator.shutil, "which", lambda name: None)
+
     def test_treats_non_path_string_as_literal_text(self):
         result = generator.resolve_job_description("We need a Python developer.")
         assert result == "We need a Python developer."
@@ -445,3 +449,87 @@ def test_report_lists_a_resource_without_a_link_as_plain_text(sample_job_fit_ana
     md = generator.render_job_fit_analysis_md(sample_job_fit_analysis_dict)
     assert "- **Kubernetes**: A good book" in md
     assert "](" not in md.split("Suggested Resources")[1]
+
+
+LONG_TEXT = "Build and test services in Python. " * 30
+
+
+def _refuse(status):
+    response = MagicMock()
+    response.raise_for_status.side_effect = httpx.HTTPStatusError(
+        str(status), request=MagicMock(), response=MagicMock(status_code=status)
+    )
+    return lambda *a, **k: response
+
+
+def _serve(body):
+    response = MagicMock(text=body, headers={"content-type": "text/html"})
+    return lambda *a, **k: response
+
+
+class TestJobPageFallback:
+    URL = "https://example.com/jobs/1"
+
+    @pytest.fixture
+    def chrome(self, monkeypatch):
+        """A fake Chrome that "renders" whatever is put in calls["dom"]."""
+        calls = {"dom": f"<html><body>{LONG_TEXT}</body></html>", "runs": []}
+
+        def run(command, **kwargs):
+            calls["runs"].append((command, kwargs))
+            return MagicMock(stdout=calls["dom"])
+
+        monkeypatch.setattr(generator.shutil, "which", lambda name: "/usr/bin/chrome")
+        monkeypatch.setattr(generator.subprocess, "run", run)
+        return calls
+
+    def test_refused_request_is_retried_in_chrome_without_secrets(self, monkeypatch, chrome):
+        monkeypatch.setenv("LITELLM_API_KEY", "secret")
+        monkeypatch.setattr(generator.httpx, "get", _refuse(403))
+        assert "services in Python" in generator.resolve_job_description(self.URL)
+        command, kwargs = chrome["runs"][0]
+        assert command[-1] == self.URL
+        assert "--no-sandbox" not in command
+        assert "LITELLM_API_KEY" not in kwargs["env"]
+
+    def test_block_page_from_chrome_is_not_analyzed(self, monkeypatch, chrome):
+        chrome["dom"] = "<html><h1>403 Forbidden</h1></html>"
+        monkeypatch.setattr(generator.httpx, "get", _refuse(403))
+        with pytest.raises(ValueError, match="Copy the job posting"):
+            generator.resolve_job_description(self.URL)
+
+    def test_missing_page_is_not_retried(self, monkeypatch, chrome):
+        monkeypatch.setattr(generator.httpx, "get", _refuse(404))
+        with pytest.raises(ValueError):
+            generator.resolve_job_description(self.URL)
+        assert not chrome["runs"]
+
+    def test_chrome_timeout_reports_the_original_error(self, monkeypatch, chrome):
+        def run(command, **kwargs):
+            raise generator.subprocess.TimeoutExpired(command, 60)
+
+        monkeypatch.setattr(generator.subprocess, "run", run)
+        monkeypatch.setattr(generator.httpx, "get", _refuse(403))
+        with pytest.raises(ValueError, match="403"):
+            generator.resolve_job_description(self.URL)
+
+    def test_javascript_shell_is_rendered(self, monkeypatch, chrome):
+        monkeypatch.setattr(generator.httpx, "get", _serve("<html><div id=app></div></html>"))
+        assert "services in Python" in generator.resolve_job_description(self.URL)
+
+    def test_full_page_does_not_start_chrome(self, monkeypatch, chrome):
+        monkeypatch.setattr(generator.httpx, "get", _serve(f"<html>{LONG_TEXT}</html>"))
+        generator.resolve_job_description(self.URL)
+        assert not chrome["runs"]
+
+    def test_reads_json_ld_job_posting(self, monkeypatch):
+        posting = {"@graph": [{
+            "@type": "JobPosting", "title": "SDET",
+            "hiringOrganization": {"name": "Acme"},
+            "description": f"&lt;p&gt;{LONG_TEXT}&lt;/p&gt;",
+        }]}
+        page = f'<html><script type="application/ld+json">{json.dumps(posting)}</script></html>'
+        monkeypatch.setattr(generator.httpx, "get", _serve(page))
+        result = generator.resolve_job_description(self.URL)
+        assert "Job title: SDET\nCompany: Acme\nBuild and test" in result
+        assert "<p>" not in result

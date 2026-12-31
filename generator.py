@@ -1865,29 +1865,146 @@ def _strip_html(markup: str) -> str:
     return text.strip()
 
 
+# Sent with every job posting request. Some job boards answer 403 to a client
+# that does not look like a browser, although the page is public.
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/140.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+# Refusals that a real browser may not get. 401 and 404 are not retried.
+_BROWSER_RETRY_STATUSES = {403, 406, 429, 503}
+_CHROME_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome")
+# Less text than this from an HTML page means it was probably built by JavaScript.
+_MIN_PAGE_TEXT = 500
+_BLOCK_PAGE_MARKERS = (
+    "403 forbidden", "access denied", "just a moment", "verify you are human",
+    "verifying you are human", "enable javascript", "attention required",
+    "this site can\u2019t be reached", "this site can't be reached",
+)
+
+
+def _find_job_posting(data):
+    """Returns the first schema.org JobPosting object inside parsed JSON-LD."""
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict):
+        kind = data.get("@type")
+        if kind == "JobPosting" or (isinstance(kind, list) and "JobPosting" in kind):
+            return data
+        items = data.get("@graph", [])
+    else:
+        return None
+    return next((found for found in map(_find_job_posting, items) if found), None)
+
+
+def _job_posting_text(markup: str) -> str:
+    """
+    Text of the JobPosting JSON-LD that many job boards embed for search
+    engines, or "" if there is none. _strip_html drops all <script> blocks,
+    so on a JavaScript-rendered page this can be the only copy of the job.
+    """
+    pattern = r"(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>"
+    for block in re.findall(pattern, markup):
+        try:
+            posting = _find_job_posting(json.loads(block, strict=False))
+        except (ValueError, RecursionError):
+            continue
+        if not posting or not isinstance(posting.get("description"), str):
+            continue
+        description = _strip_html(html.unescape(posting["description"]))
+        if not description:
+            continue
+        company = posting.get("hiringOrganization")
+        if isinstance(company, dict):
+            company = company.get("name")
+        lines = [
+            f"{label}: {value}"
+            for label, value in (("Job title", posting.get("title")), ("Company", company))
+            if isinstance(value, str) and value
+        ]
+        return "\n".join(lines + [description])
+    return ""
+
+
+def _page_text(markup: str) -> str:
+    """Job text of an HTML page: the structured posting plus the visible text."""
+    return "\n\n".join(filter(None, (_job_posting_text(markup), _strip_html(markup))))
+
+
+def _is_blocked_or_empty(text: str) -> bool:
+    if len(text) < _MIN_PAGE_TEXT:
+        return True
+    lowered = text.lower()
+    return len(text) < 2000 and any(marker in lowered for marker in _BLOCK_PAGE_MARKERS)
+
+
+def _render_with_chrome(url: str) -> str:
+    """
+    Loads url in the headless Chrome already installed on the machine (GitHub's
+    Ubuntu runners have it) and returns the page's text, or "" if Chrome is
+    missing, fails, or only gets a block page.
+    """
+    chrome = next(filter(None, map(shutil.which, _CHROME_NAMES)), None)
+    if chrome is None:
+        return ""
+    # The page's scripts run in this process: give it none of our keys or tokens.
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "TMPDIR") if k in os.environ}
+    with tempfile.TemporaryDirectory() as profile_dir:
+        env["HOME"] = profile_dir
+        try:
+            result = subprocess.run(
+                [
+                    chrome, "--headless=new", "--disable-gpu", "--no-first-run",
+                    f"--user-data-dir={profile_dir}",
+                    f"--user-agent={_BROWSER_HEADERS['User-Agent']}",
+                    "--virtual-time-budget=10000", "--timeout=30000",
+                    "--dump-dom", url,
+                ],
+                capture_output=True, encoding="utf-8", errors="replace",
+                timeout=60, env=env,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+    text = _page_text(result.stdout)
+    return "" if _is_blocked_or_empty(text) else text
+
+
 def _fetch_job_description_from_url(url: str) -> str:
     """
     Best-effort fetch of job description text from a URL, for --analyze.
-    If the response looks like HTML, it's reduced to plain text via
-    _strip_html; otherwise the response body is used as-is (e.g. an API
-    endpoint returning the posting as plain text or JSON). Raises
-    ValueError, folding in the underlying error, on any connection,
-    timeout, or non-2xx-status failure.
+    A plain request is tried first. HTML is reduced to text; other bodies are
+    used as-is (e.g. an API endpoint returning plain text or JSON). If the
+    site refuses the request, or the page has almost no text, it is loaded in
+    headless Chrome instead. Raises ValueError, folding in the underlying
+    error, if neither way works.
     """
     try:
         response = httpx.get(
-            url, timeout=30.0, follow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; resume-generator/1.0)"},
+            url, timeout=30.0, follow_redirects=True, headers=_BROWSER_HEADERS,
         )
         response.raise_for_status()
     except httpx.HTTPError as e:
-        raise ValueError(f"Could not fetch job description from {url!r}: {e}") from e
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status in _BROWSER_RETRY_STATUSES:
+            print(f"[analyze] HTTP {status}; retrying with headless Chrome.", file=sys.stderr)
+            text = _render_with_chrome(url)
+            if text:
+                return text
+        raise ValueError(
+            f"Could not fetch job description from {url!r}: {e}\n"
+            "Copy the job posting's text from your browser and use that instead of the URL."
+        ) from e
 
     body = response.text
     content_type = response.headers.get("content-type", "")
-    if "html" in content_type.lower() or "<html" in body[:1000].lower():
-        return _strip_html(body)
-    return body.strip()
+    if "html" not in content_type.lower() and "<html" not in body[:1000].lower():
+        return body.strip()
+    text = _page_text(body)
+    if _is_blocked_or_empty(text):
+        return _render_with_chrome(url) or text
+    return text
 
 
 def resolve_job_description(raw: str) -> str:
