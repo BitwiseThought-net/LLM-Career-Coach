@@ -58,7 +58,6 @@ import { fetchProfile } from '../lib/repo.js';
 import { ALGORITHMS, encrypt, decrypt } from '../lib/crypto.js';
 import { isoMonth, profileAdditions } from '../lib/document.js';
 import { emptyProfile, seal, openProfile } from '../lib/profilefile.js';
-import * as vault from '../lib/vault.js';
 
 const KEY = 'correct horse battery staple';
 test('answers are sorted, compared and merged', () => {
@@ -160,9 +159,8 @@ test('an empty profile is created, encrypted when a key is set, and answers can 
   const secretFile = await seal(emptyProfile(), { key, algorithm: 'AES-128-GCM' });
   assert.equal((await openProfile(secretFile, key, 'p')).algorithm, 'AES-128-GCM');
   const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
-  assert.equal((await addAnswers(plainFile, [item], { isPublic: true })).withheld, 1); // public and plain
-  assert.equal((await addAnswers(plainFile, [item], {})).added, 1); // local file
-  const sealed = await addAnswers(plainFile, [item], { key, isPublic: true }); // a key encrypts it
+  assert.equal((await addAnswers(plainFile, [item], {})).withheld, 1); // plain
+  const sealed = await addAnswers(plainFile, [item], { key }); // a key encrypts it
   assert.equal((await openProfile(sealed.text, key, 'p')).profile.application_answers.answers.salary.value, '1');
 });
 
@@ -172,76 +170,18 @@ test('with encryption unticked, files are written plain, also ones that were enc
   const off = { key, encrypt: false };
   assert.equal((await openProfile(await seal(emptyProfile(), off), key, 'p')).algorithm, null);
   const secret = await seal(emptyProfile(), { key });
-  assert.equal((await openProfile((await addAnswers(secret, [item], off)).text, key, 'p')).algorithm, null); // local
-  const published = await addAnswers(secret, [item], { ...off, isPublic: true, includePrivate: true });
+  const published = await addAnswers(secret, [item], { ...off, includePrivate: true });
   assert.equal((await openProfile(published.text, '', 'p')).algorithm, null);
   await assert.rejects(openProfile(secret, '', 'p'), /is encrypted/);
-  assert.equal((await addAnswers(emptyProfile(), [item], { ...off, isPublic: true })).withheld, 1);
+  assert.equal((await addAnswers(emptyProfile(), [item], off)).withheld, 1);
 });
 
 test('you decide whether private answers go into pull requests', async () => {
   const item = sortItem({ key: 'salary', question: 'Salary', value: '1' });
-  const plain = { isPublic: true };
+  const plain = {};
   assert.equal((await addAnswers(emptyProfile(), [item], plain)).added, 0);
   assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, includePrivate: true })).added, 1);
   const key = 'a-long-enough-test-key';
   assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key })).added, 1);
   assert.equal((await addAnswers(emptyProfile(), [item], { ...plain, key, includePrivate: false })).withheld, 1);
-});
-
-test('the vault keeps only ciphertext on disk and needs the passphrase', async () => {
-  const area = () => {
-    const data = {};
-    return {
-      data,
-      get: async keys => Object.fromEntries([keys].flat().filter(k => k in data).map(k => [k, structuredClone(data[k])])),
-      set: async patch => { Object.assign(data, structuredClone(patch)); },
-      remove: async keys => { for (const k of [keys].flat()) delete data[k]; },
-      clear: async () => { for (const k of Object.keys(data)) delete data[k]; }
-    };
-  };
-  globalThis.chrome = { storage: { local: area(), session: area() } };
-  const { local, session } = chrome.storage;
-  local.data.token = 'old-plain-token';
-  await assert.rejects(vault.create('short'), /at least/);
-  await vault.create('a passphrase');
-  await Promise.all([vault.write({ a: 1 }), vault.write({ b: 2 })]);
-  assert.deepEqual(await vault.read(), { token: 'old-plain-token', a: 1, b: 2 });
-  assert.deepEqual(Object.keys(local.data), ['vault']);
-  assert.doesNotMatch(JSON.stringify(local.data), /old-plain-token|a passphrase/);
-  await vault.lock();
-  assert.equal(await vault.status(), 'locked');
-  await assert.rejects(vault.read(), /Locked/);
-  await assert.rejects(vault.unlock('not the passphrase'), /Wrong/);
-  await vault.unlock('a passphrase');
-  assert.equal((await vault.read()).b, 2);
-  await vault.reset();
-  assert.deepEqual([await vault.status(), Object.keys(session.data)], ['new', []]);
-  delete globalThis.chrome;
-});
-
-test('the passphrase is optional and can be added or removed later', async () => {
-  const area = () => {
-    const data = {};
-    return {
-      data,
-      get: async keys => Object.fromEntries([keys].flat().filter(k => k in data).map(k => [k, structuredClone(data[k])])),
-      set: async patch => { Object.assign(data, structuredClone(patch)); },
-      remove: async keys => { for (const k of [keys].flat()) delete data[k]; },
-      clear: async () => { for (const k of Object.keys(data)) delete data[k]; }
-    };
-  };
-  globalThis.chrome = { storage: { local: area(), session: area() } };
-  await vault.create(null);
-  await vault.write({ token: 'visible-token' });
-  assert.deepEqual([await vault.status(), await vault.usesPassphrase()], ['open', false]);
-  await vault.setPassphrase('a passphrase');
-  assert.doesNotMatch(JSON.stringify(chrome.storage.local.data), /visible-token/);
-  await vault.lock();
-  assert.equal(await vault.status(), 'locked');
-  await assert.rejects(vault.removePassphrase(), /Locked/);
-  await vault.unlock('a passphrase');
-  await vault.removePassphrase();
-  assert.deepEqual([await vault.status(), (await vault.read()).token], ['open', 'visible-token']);
-  delete globalThis.chrome;
 });

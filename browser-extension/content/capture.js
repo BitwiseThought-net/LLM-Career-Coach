@@ -1,4 +1,4 @@
-// Reads what you typed, ticked and picked. Runs only after you press Fill or Review on a page.
+// Reads what is typed, ticked and picked on the page, only when you press Review typed answers.
 (() => {
   if (globalThis.PACapture) return;
   const { classify, excluded } = globalThis.PAMatcher;
@@ -31,8 +31,7 @@
     value = String(value).trim();
     if (!question || SECRET_VALUE.test(value)) return null;
     question = question.replace(/\s*[*✱]\s*$/, '').slice(0, 300);
-    // An emptied control takes back what was remembered for it.
-    if (!value) return { question, remove: true, ...extra };
+    if (!value) return null;
     return { question, value: value.slice(0, 8000), ...extra };
   };
 
@@ -42,12 +41,12 @@
   };
 
   /** Radio buttons, checkboxes and switches, native or ARIA. */
-  function readChoice(el, typed) {
+  function readChoice(el) {
     const c = choice(el);
     if (!c || c.group.some(filledByUs)) return null;
     // Without your input, leave defaults alone.
     const changed = c.group.some(o => o.getAttribute('role') ? o.getAttribute('aria-checked') === 'true' : o.checked !== o.defaultChecked);
-    if (!typed && !changed) return null;
+    if (!changed) return null;
     return item(c.question, c.value, { key: c.key });
   }
 
@@ -60,11 +59,11 @@
     return item(d.label || d.aria || d.placeholder, value, { key: classify(d), long: value.length > 120 });
   }
 
-  function read(el, typed, groups) {
+  function read(el, groups) {
     if (!el?.matches || el.disabled || el.readOnly && el.getAttribute('role') !== 'combobox') return null;
     if (el.matches('input[type=radio],input[type=checkbox],[role=radio],[role=checkbox],[role=switch]')) {
       // Styled boxes are often invisible, with only their label showing.
-      return visible(el) || [...(el.labels || [])].some(visible) ? readChoice(el, typed) : null;
+      return visible(el) || [...(el.labels || [])].some(visible) ? readChoice(el) : null;
     }
     if (!el.matches('input,select,textarea') || el.getAttribute('role') === 'combobox') return readCustom(el);
     if (!visible(el) || ['range', 'color'].includes(el.type)) return null;
@@ -73,11 +72,11 @@
     let value;
     if (el.tagName === 'SELECT') {
       const picked = [...el.selectedOptions].filter(o => o.value !== '');
-      if (!typed && picked.every(o => o.defaultSelected || (!el.multiple && el.selectedIndex === 0))) return null;
+      if (picked.every(o => o.defaultSelected || (!el.multiple && el.selectedIndex === 0))) return null;
       value = picked.map(textOf).join('; ');
       if (sensitive(d.label, picked.map(textOf))) return null;
     } else {
-      if (!typed && el.value === el.defaultValue) return null;
+      if (el.value === el.defaultValue) return null;
       value = el.value;
     }
     if (filledByUs(el)) return null; // the extension put it there
@@ -86,44 +85,10 @@
       { ...(context && { context }), key: classify(d), long: el.tagName === 'TEXTAREA' && value.trim().length > 120 });
   }
 
-  // Remember answers across the steps of a multi-page form (the background keeps them in memory).
-  function remember(entry) {
-    if (!entry) return;
-    try { globalThis.chrome?.runtime?.sendMessage?.({ type: 'remember', entry })?.catch?.(() => {}); } catch { /* extension reloaded */ }
-  }
-  document.addEventListener('change', e => {
-    if (e.isTrusted) remember(read(e.composedPath()[0], true, grouped()));
-  }, true);
-
-  // Custom widgets raise no change event, so watch what was clicked or left.
-  let dropdown = null;
-  const WIDGET = '[role=combobox],button[aria-haspopup=listbox],[role=listbox],[role=radio],[role=checkbox],[role=switch],[contenteditable=true],[contenteditable=""]';
-  const widgetOf = e => e.composedPath().find(n => n.matches?.(WIDGET));
-  const later = el => setTimeout(() => remember(read(el, true)), 150); // after the page updates itself
-  document.addEventListener('focusin', e => {
-    const el = widgetOf(e);
-    if (el && el.matches('[role=combobox],button[aria-haspopup=listbox]')) dropdown = el;
-  }, true);
-  document.addEventListener('click', e => {
-    if (!e.isTrusted) return;
-    const el = widgetOf(e);
-    if (e.composedPath().some(n => n.matches?.('[role=option]'))) {
-      const list = e.composedPath().find(n => n.matches?.('[role=listbox]'));
-      const owner = list?.id && document.querySelector(`[aria-controls~="${CSS.escape(list.id)}"],[aria-owns~="${CSS.escape(list.id)}"]`);
-      const target = owner || dropdown || list;
-      if (target) later(target);
-    } else if (el?.matches('[role=combobox],button[aria-haspopup=listbox]')) dropdown = el;
-    else if (el?.matches('[role=radio],[role=checkbox],[role=switch]') && !el.matches('input')) later(el);
-  }, true);
-  document.addEventListener('focusout', e => {
-    const el = e.composedPath()[0];
-    if (e.isTrusted && el?.isContentEditable) remember(read(el, true));
-  }, true);
-
   globalThis.PACapture = () => {
     const groups = grouped();
     const all = [...allControls().filter(el => el.getAttribute('role') !== 'combobox'), ...customControls()];
-    const items = all.map(el => read(el, false, groups)).filter(i => i && !i.remove);
+    const items = all.map(el => read(el, groups)).filter(Boolean);
     // Every option of a group gives the same answer; keep one.
     return [...new Map(items.map(i => [`${i.question}|${i.value}`, i])).values()];
   };

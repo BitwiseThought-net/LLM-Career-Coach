@@ -3,33 +3,22 @@
 <title>Profile Autofill</title>
 <link rel="stylesheet" href="../ui.css">
 <body class="popup">
+<p class="notice">Answers on a page are read only when you press <b>Review typed answers</b>, and saved only if you then press <b>Save ticked answers</b>. Anything not saved is discarded when you leave the page.</p>
+<hr>
 <p class="help"><a href="https://github.com/BitwiseThought-net/LLM-Career-Coach/blob/main/browser-extension/HELP.md" target="_blank" rel="noopener">Help</a></p>
 <section id="consent" hidden>
   <h2>Before you start</h2>
   <p>To fill job applications, this extension handles personal information:</p>
   <ul>
     <li><b>Your profile file:</b> name, contact details, work and education history, skills.</li>
-    <li><b>Application pages:</b> when you press Fill or Review, the answers you type or pick on that page.</li>
+    <li><b>Application pages:</b> when you press Review typed answers, the answers you typed or picked on that page.</li>
     <li><b>Secrets you enter:</b> your GitHub token and encryption key.</li>
   </ul>
-  <p>It is stored on this device, encrypted with a passphrase you choose, unless you choose not to use one. It is sent only to GitHub, to read your profile file and, when you choose, to change it by pull request. Filled values and attached files go to the job site's page. Nothing goes to the developer, and there are no analytics or ads.</p>
+  <p>It is stored on this device in your Chrome profile, unencrypted. It is sent only to GitHub, to read your profile file and, when you choose, to change it by pull request. Filled values and attached files go to the job site's page. Nothing goes to the developer, and there are no analytics or ads.</p>
   <button id="agree" class="wide">I agree</button>
   <p class="muted">If you don’t agree, close this window and remove the extension.</p>
 </section>
 
-<section id="unlock" hidden>
-  <form id="unlockForm">
-    <p id="unlockText"></p>
-    <label>Passphrase <input id="passphrase" type="password" autocomplete="off"></label>
-    <label id="repeatRow">Repeat it <input id="repeat" type="password" autocomplete="off"></label>
-    <button id="unlockButton" class="wide">Unlock</button>
-  </form>
-  <div id="skipBox">
-    <button id="skip" class="alt">Continue without a passphrase</button>
-    <p class="muted">Your GitHub token, encryption key, profile and answers are then stored unencrypted. Anyone who can read your Chrome profile folder can read them.</p>
-  </div>
-  <button id="forgot" class="alt">I forgot it: erase everything</button>
-</section>
 <p id="gateStatus" role="alert"></p>
 
 <div id="app" hidden>
@@ -37,7 +26,7 @@
   <p id="who" class="muted">Loading…</p>
   <div id="main" hidden>
     <label>Resume variant <select id="variant"></select></label>
-    <label class="row" id="attachRow"><input type="checkbox" id="attach" checked> Attach resume and cover letter PDFs</label>
+    <label class="row"><input type="checkbox" id="attach" checked> Attach resume and cover letter PDFs</label>
     <button id="fill" class="wide">Fill this page</button>
     <div class="row"><button id="review" class="alt">Review typed answers</button><button id="undo" class="alt">Undo</button><button id="frames" class="alt" hidden>Allow embedded form</button></div>
   </div>
@@ -54,21 +43,13 @@
 
   <fieldset>
     <legend>Profile file</legend>
-    <label class="row"><input type="radio" name="mode" value="local"> Local profile file</label>
-    <label class="row"><input type="radio" name="mode" value="remote"> Remote repo profile file</label>
-    <div id="localBox" hidden>
-      <p id="fileName" class="muted"></p>
-      <div class="row"><button id="openFile" class="alt">Open existing file…</button><button id="createFile" class="alt">Create new file…</button></div>
-    </div>
-    <div id="remoteBox">
-      <label>Public repo with your profile <input id="source" placeholder="you/you"></label>
-      <label>File path, from the repo root <input id="profilePath" placeholder="profile.data"></label>
-      <label>GitHub token (to create the file or update it) <input id="token" type="password" autocomplete="off"></label>
-    </div>
+    <label>Public repo with your profile <input id="source" placeholder="you/you"></label>
+    <label>File path, from the repo root <input id="profilePath" placeholder="profile.data"></label>
+    <label>GitHub token (to create the file or update it) <input id="token" type="password" autocomplete="off"></label>
   </fieldset>
 
   <fieldset>
-    <legend>Encryption (local and remote files)</legend>
+    <legend>Encryption</legend>
     <label class="row"><input type="checkbox" id="encrypt"> Encrypt the profile data file</label>
     <div id="cryptoBox">
       <label>Algorithm <select id="algorithm"></select></label>
@@ -83,7 +64,7 @@
 
   <fieldset>
     <legend>When you save typed answers</legend>
-    <label class="row"><input type="checkbox" id="updatePr"> <span id="updateText"></span></label>
+    <label class="row"><input type="checkbox" id="updatePr"> Add new answers to the repo profile file, by pull request</label>
     <div id="privateBox">
       <label class="row"><input type="checkbox" id="includePrivate"> Include private answers (salary, address, contact details, work authorization…) in pull requests</label>
       <p id="privateNote" class="muted"></p>
@@ -102,17 +83,6 @@
     <button id="saveExtras">Save answers</button>
     <p id="extrasStatus" role="status"></p>
   </details>
-  <fieldset>
-    <legend>Passphrase</legend>
-    <p id="passText" class="muted"></p>
-    <form id="passForm">
-      <label>New passphrase <input id="newPass" type="password" autocomplete="off"></label>
-      <label>Repeat it <input id="newPass2" type="password" autocomplete="off"></label>
-      <button class="alt">Set passphrase</button>
-    </form>
-    <div id="passActions" class="row"><button id="lock" class="alt">Lock now</button><button id="dropPass" class="alt">Stop using a passphrase</button></div>
-    <p id="passStatus" role="status"></p>
-  </fieldset>
   <button id="wipe" class="alt">Delete saved answers on this device</button>
 </details>
 </div>
