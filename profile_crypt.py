@@ -6,6 +6,7 @@ with PBKDF2-SHA256, so the same file opens here and in the browser extension.
 
     python profile_crypt.py encrypt profile.json            -> profile.crypt
     python profile_crypt.py decrypt profile.crypt           -> profile.json
+    python profile_crypt.py verify profile.data             -> says only whether it is readable
 """
 import argparse
 import base64
@@ -28,6 +29,7 @@ DEFAULT_ALGORITHM = "AES-256-GCM"
 ALGORITHMS = {"AES-256-GCM": 32, "AES-128-GCM": 16, "AES-256-CBC-HMAC-SHA256": 64}
 ITERATIONS = 600_000
 MIN_KEY_LENGTH = 16
+REQUIRED_SECTIONS = ("personal_info", "education", "skills", "work_experience")
 DEFAULT_PATHS = ("profile.data", "profile.crypt", "profile.json")
 ENV_FILE = Path(__file__).resolve().parent / "tools" / ".env"
 
@@ -187,6 +189,35 @@ def encrypt_in_place(path: str) -> bool:
     return True
 
 
+def find_problem(path: str, key: str, require_encrypted: bool = True):
+    """
+    Why the profile at `path` is not readable, or None if it is. The messages
+    go to logs that may be public, so they are fixed text: never the key, the
+    profile, or the text of an exception (which can quote either).
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return "The profile is missing or is not UTF-8 text."
+    if read_envelope(text) is None:
+        if require_encrypted:
+            return "The profile is not encrypted."
+    else:
+        if not key:
+            return "The profile is encrypted, but PROFILE_ENCRYPT_KEY is not set."
+        try:
+            text = decrypt(text, key)
+        except Exception:
+            return "Could not decrypt the profile: wrong key, or the file is damaged or unsupported."
+    try:
+        profile = json.loads(text)
+    except Exception:
+        return "The profile is not valid JSON."
+    if not isinstance(profile, dict) or any(name not in profile for name in REQUIRED_SECTIONS):
+        return f"The profile lacks a required section ({', '.join(REQUIRED_SECTIONS)})."
+    return None
+
+
 def _read_env_file(path: Path) -> dict:
     values = {}
     if path.is_file():
@@ -199,7 +230,7 @@ def _read_env_file(path: Path) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Encrypt or decrypt a profile file.")
-    parser.add_argument("action", choices=["encrypt", "decrypt", "encrypt-in-place", "resolve"])
+    parser.add_argument("action", choices=["encrypt", "decrypt", "encrypt-in-place", "resolve", "verify"])
     parser.add_argument("input", nargs="?")
     parser.add_argument("output", nargs="?")
     parser.add_argument("-a", "--algorithm", help=f"default {DEFAULT_ALGORITHM}; {', '.join(ALGORITHMS)}")
@@ -212,6 +243,17 @@ def main(argv=None) -> int:
         if args.action == "encrypt-in-place":
             path = resolve_profile_path(args.input)
             print(path if encrypt_in_place(path) else "")
+            return 0
+        if args.action == "verify":
+            path = resolve_profile_path(args.input)
+            shown = " ".join(path.split())  # keeps the log line a single command
+            env = {**_read_env_file(ENV_FILE), **{k: v for k, v in os.environ.items() if v}}
+            require = env.get("PROFILE_ENCRYPT", "true").strip().lower() not in ("false", "0", "no")
+            problem = find_problem(path, env.get("PROFILE_ENCRYPT_KEY", ""), require)
+            if problem:
+                print(f"::error::{shown}: {problem}")
+                return 1
+            print(f"{shown} is readable.")
             return 0
         if not args.input:
             parser.error("an input file is required")

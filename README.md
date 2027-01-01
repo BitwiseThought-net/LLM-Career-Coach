@@ -733,6 +733,9 @@ Each task is also a separate action, such as `BitwiseThought-net/LLM-Career-Coac
 | `analyze-job-fit` | `analyze` | A report in the run summary, and its path in the `report` output |
 | `generate-profile` | `profile` | A new or updated profile from the documents in `data/` |
 
+Two more actions call no model and have no `task`: `encrypt-profile` encrypts a plain profile,
+and `verify-profile` [checks that it is readable](#verify-your-profile).
+
 The actions only write files on the runner. Your workflow decides whether to open a pull
 request, commit or upload them. Before calling the model, each action checks that your proxy is
 reachable and accepts the key, and warns if it does not list the model. A reply that fails
@@ -870,6 +873,28 @@ profiles are read automatically. Without a key nothing is encrypted.
 
   On Windows use `tools\profile-crypt.ps1`. Either script lists its options with `--help`. The key comes from `PROFILE_ENCRYPT_KEY`, `tools/.env`
   or a prompt. Delete the plain copy afterwards and never commit it.
+
+### Verify your profile
+
+`verify-profile` fails unless your profile decrypts with your key and has its main sections. It logs
+only the result, never the key or the profile. For example, as a job in a workflow:
+
+```yaml
+  verify-profile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: BitwiseThought-net/LLM-Career-Coach/verify-profile@v1
+        with:
+          knowledge-base: ${{ vars.PROFILE_PATH || secrets.PROFILE_PATH }}
+          profile-encrypt-key: ${{ secrets.PROFILE_ENCRYPT_KEY }}
+```
+
+A profile that is not encrypted fails the check, unless you set `profile-encrypt: 'false'`.
 
 What encryption does **not** protect:
 

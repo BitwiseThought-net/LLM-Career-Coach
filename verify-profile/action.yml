@@ -1,0 +1,52 @@
+name: "Career Coach: verify profile"
+description: "Check that the profile can be read with your key, without logging either. Calls no model."
+author: BitwiseThought-net
+
+inputs:
+  knowledge-base:
+    description: "Path of the profile in your repository. Blank: profile.data, profile.crypt or profile.json."
+    required: false
+    default: ""
+  profile-encrypt:
+    description: "'false' also accepts a profile that is not encrypted."
+    required: false
+    default: "true"
+  profile-encrypt-key:
+    description: "The profile's encryption key (pass a secret)."
+    required: false
+    default: ""
+  working-directory:
+    description: "Directory holding your files."
+    required: false
+    default: "."
+  python-version:
+    description: "Python used to run the check."
+    required: false
+    default: "3.12"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: ${{ inputs.python-version }}
+        update-environment: false
+
+    - name: Install dependencies
+      id: deps
+      shell: bash
+      env:
+        CC_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: bash "$GITHUB_ACTION_PATH/../shared/install.sh"
+
+    - name: Verify the profile
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CC_VENV: ${{ steps.deps.outputs.venv }}
+        KNOWLEDGE_BASE: ${{ inputs.knowledge-base }}
+        PROFILE_ENCRYPT: ${{ inputs.profile-encrypt }}
+        PROFILE_ENCRYPT_KEY: ${{ inputs.profile-encrypt-key }}
+      run: '"$CC_VENV/bin/python" "$GITHUB_ACTION_PATH/../profile_crypt.py" verify "$KNOWLEDGE_BASE"'
