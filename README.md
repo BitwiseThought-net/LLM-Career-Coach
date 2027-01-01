@@ -501,6 +501,11 @@ jobs:
 
 Choose **Actions > Analyze job fit > Run workflow**. The report appears in the run summary.
 
+For a job posting URL, the page is requested directly first. If the site refuses the request or the
+page has almost no text, it is loaded in the headless Chrome installed on the machine. Some sites
+still block GitHub's runners or require a sign-in. For those, paste the posting's text instead of
+the URL.
+
 To also receive the report by email, as HTML and plain text, use
 [`examples/client/.github/workflows/analyze-job-fit.yml`](examples/client/.github/workflows/analyze-job-fit.yml)
 instead. It needs the email secrets listed in [Email](#email), and also the files
