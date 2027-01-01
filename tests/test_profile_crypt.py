@@ -72,3 +72,30 @@ def test_command_line(monkeypatch, tmp_path, capsys):
     assert profile_crypt.main(["decrypt", "profile.crypt", "out.json"]) == 0
     assert json.loads((tmp_path / "out.json").read_text()) == PROFILE
     assert "already exists" in capsys.readouterr().err
+
+
+READABLE = {name: "private text" for name in profile_crypt.REQUIRED_SECTIONS}
+
+
+@pytest.mark.parametrize("content, key, encrypt, expected", [
+    (profile_crypt.encrypt(json.dumps(READABLE), KEY), KEY, "true", None),
+    (json.dumps(READABLE), "", "false", None),
+    (json.dumps(READABLE), KEY, "true", "not encrypted"),
+    (profile_crypt.encrypt(json.dumps(READABLE), KEY), "", "true", "is not set"),
+    (profile_crypt.encrypt(json.dumps(READABLE), KEY), KEY + "x", "true", "Could not decrypt"),
+    (profile_crypt.encrypt("private text", KEY), KEY, "true", "not valid JSON"),
+    (profile_crypt.encrypt('["private text"]', KEY), KEY, "true", "required section"),
+    (profile_crypt.encrypt('{"skills": "private text"}', KEY), KEY, "true", "required section"),
+    (None, KEY, "true", "missing"),
+])
+def test_verify_says_only_whether_it_is_readable(monkeypatch, tmp_path, capsys, content, key, encrypt, expected):
+    monkeypatch.setattr(profile_crypt, "ENV_FILE", tmp_path / "no.env")
+    if content is not None:
+        (tmp_path / "profile.data").write_text(content)
+    monkeypatch.setenv("PROFILE_ENCRYPT", encrypt)
+    monkeypatch.setenv("PROFILE_ENCRYPT_KEY", key)
+    assert profile_crypt.main(["verify"]) == (1 if expected else 0)
+    output = capsys.readouterr()
+    assert (expected or "is readable") in output.out
+    assert KEY not in output.out + output.err
+    assert "private text" not in output.out + output.err
